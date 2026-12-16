@@ -1,0 +1,67 @@
+//! 本地事件 DTO（Tauri Events → 前端）。事件只是状态变化通知，不是唯一数据来源。
+
+use serde::{Deserialize, Serialize};
+
+use crate::error_codes::ErrorCode;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskSummary {
+    pub total: u32,
+    pub succeeded: u32,
+    pub failed: u32,
+    pub skipped: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SnapshotStatus {
+    Ready,
+    Redeeming,
+    Redeemed,
+    Expired,
+    Destroyed,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeErrorPayload {
+    pub code: ErrorCode,
+    pub message: String,
+    pub retryable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum RuntimeEvent {
+    #[serde(rename = "session:starting")]
+    SessionStarting { session_id: String },
+    #[serde(rename = "session:running")]
+    SessionRunning { session_id: String },
+    #[serde(rename = "session:stopping")]
+    SessionStopping { session_id: String },
+    #[serde(rename = "session:stopped")]
+    SessionStopped { session_id: String },
+    #[serde(rename = "session:crashed")]
+    SessionCrashed { session_id: String, reason: String },
+    #[serde(rename = "session:target-changed")]
+    SessionTargetChanged { session_id: String },
+    #[serde(rename = "task:progress")]
+    TaskProgress {
+        task_id: String,
+        status: String,
+        summary: TaskSummary,
+    },
+    #[serde(rename = "snapshot:changed")]
+    SnapshotChanged {
+        snapshot_id: String,
+        status: SnapshotStatus,
+    },
+    #[serde(rename = "remote:connection")]
+    RemoteConnection {
+        status: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        detail: Option<String>,
+    },
+}

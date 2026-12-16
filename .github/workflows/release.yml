@@ -1,0 +1,155 @@
+name: Release
+
+# 仅接受标准语义化版本 tag：vX.Y.Z（无预发布后缀、无前导零）。
+# validate-tag 会再次严格校验，非标准格式直接失败。
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate-tag:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate tag format (vX.Y.Z only)
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Tag '$tag' is not a standard release tag (expected vX.Y.Z, e.g. v1.2.3)"
+            exit 1
+          fi
+          version="${tag#v}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Validated release tag: $tag (version ${version})"
+
+      - name: Ensure project versions match tag
+        shell: bash
+        run: |
+          python3 scripts/check-version.py "${{ steps.tag.outputs.version }}"
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: validate-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            platform: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle_args: --bundles nsis
+          - name: macos-arm64
+            platform: macos-latest
+            target: aarch64-apple-darwin
+            bundle_args: --bundles app,dmg
+          - name: macos-x64
+            platform: macos-13
+            target: x86_64-apple-darwin
+            bundle_args: --bundles app,dmg
+          - name: linux-x64
+            platform: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundle_args: --bundles deb,appimage
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            build-essential \
+            curl \
+            wget \
+            file
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install frontend dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: release-${{ matrix.target }}
+
+      - name: Build Tauri app
+        run: pnpm --filter @mview/desktop tauri build --target ${{ matrix.target }} ${{ matrix.bundle_args }}
+
+      - name: Collect bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          for dir in \
+            apps/desktop/src-tauri/target/release/bundle \
+            "apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle"; do
+            if [ -d "$dir" ]; then
+              cp -R "$dir"/. release-assets/
+            fi
+          done
+          find release-assets -type f | sort
+          test -n "$(find release-assets -type f -print -quit)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.name }}
+          path: release-assets/**
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: [validate-tag, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundle-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: find release-assets -type f | sort
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: mview ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: false
+          draft: false
+          fail_on_unmatched_files: false
+          files: release-assets/**/*

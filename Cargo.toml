@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/shared",
+    "crates/domain",
+    "crates/contracts",
+    "crates/application",
+    "crates/infrastructure",
+    "apps/desktop/src-tauri",
+    "services/relay",
+]
+exclude = ["apps/desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "UNLICENSED"
+repository = "https://example.invalid/mview"
+
+[workspace.dependencies]
+mview-shared = { path = "crates/shared" }
+mview-domain = { path = "crates/domain" }
+mview-contracts = { path = "crates/contracts" }
+mview-application = { path = "crates/application" }
+mview-infrastructure = { path = "crates/infrastructure" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

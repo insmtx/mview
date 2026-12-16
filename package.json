@@ -1,0 +1,14 @@
+{
+  "name": "mview",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm --filter @mview/desktop dev",
+    "build": "pnpm --filter @mview/desktop build",
+    "typecheck": "pnpm --filter @mview/desktop typecheck",
+    "tauri": "pnpm --filter @mview/desktop tauri",
+    "cargo:check": "cargo check --workspace",
+    "cargo:test": "cargo test --workspace"
+  }
+}
