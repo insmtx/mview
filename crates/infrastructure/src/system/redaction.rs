@@ -58,7 +58,10 @@ fn sanitize_line(line: &str) -> String {
             let key = line[..idx].trim();
             let key = key.rsplit([' ', '{', ',']).next().unwrap_or(key).trim_matches('"');
             if is_sensitive_key(key) && !key.is_empty() {
-                return format!("{}{}{}", &line[..idx], sep, REDACTED);
+                let sep_end = idx + sep.len_utf8();
+                let rest = &line[sep_end..];
+                let gap = rest.len() - rest.trim_start().len();
+                return format!("{}{}", &line[..sep_end + gap], REDACTED);
             }
         }
     }

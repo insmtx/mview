@@ -19,10 +19,7 @@ use mview_domain::port::PortMode;
 use mview_domain::session::{Session, SessionGroup};
 use mview_domain::settings::{AppSettings, CdpTimeouts};
 use mview_domain::template::{LaunchConfig, SessionTemplate};
-use mview_application::ports::{BrowserRuntime, RuntimeSnapshot};
-use mview_application::services::session_service::SessionService;
-use mview_application::services::settings_service::SettingsService;
-use mview_application::services::template_service::TemplateService;
+use mview_application::ports::RuntimeSnapshot;
 use mview_shared::error::AppResult;
 use mview_shared::version::{
     APP_VERSION, DB_SCHEMA_VERSION, PROTOCOL_VERSION, SNAPSHOT_FORMAT_VERSION,

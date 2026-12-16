@@ -475,7 +475,7 @@ mod tests {
                 program: "/bin/sh".into(),
                 args: vec![
                     "-c".into(),
-                    "sleep 30".into(),
+                    "sleep 30 & wait".into(),
                     "sh".into(),
                     format!("--user-data-dir={profile_dir}"),
                 ],

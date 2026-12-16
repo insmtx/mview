@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run a cargo command in CI and surface compiler/test diagnostics as a
-# check-run annotation so failures remain visible without access to raw logs.
+# Run a cargo command in CI and surface compiler/test diagnostics as check-run
+# annotations so failures remain visible without access to raw job logs.
 set -uo pipefail
 
 label="$1"
@@ -13,14 +13,37 @@ status=${PIPESTATUS[0]}
 set -e
 
 if [ "$status" -ne 0 ]; then
-  # Keep diagnostic headers plus a few context lines, capped to fit GitHub's
-  # annotation message size limit.
-  diagnostics="$(sed 's/\x1b\[[0-9;]*m//g' "$log_file" | awk '
-    /^error(\[|:)|^warning:|^test .* FAILED|^failures:|panicked at/ { print; keep = 8; next }
+  diagnostics="$(sed -e 's/\x1b\[[0-9;]*m//g' -e 's/\r$//' "$log_file" | awk '
+    /^failures:$/ { capture = 1 }
+    capture { print; next }
+    /^error(\[|:)/ { print; keep = 25; next }
+    /^panicked at/ { print; keep = 12; next }
     keep > 0 { print; keep-- }
-  ' | head -n 80 | head -c 1900)"
-  message="$(printf '%s\n' "$diagnostics" | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
-  echo "::error title=${label} failed::${message}"
+  ')"
+  if [ -z "$diagnostics" ]; then
+    diagnostics="$(tail -n 80 "$log_file")"
+  fi
+  # Emit multiple annotations (each under GitHub's size limit) so all primary
+  # diagnostics survive truncation.
+  printf '%s\n' "$diagnostics" | awk -v label="$label" '
+    {
+      gsub(/%/, "%25")
+      if (length($0) > 1600) $0 = substr($0, 1, 1600)
+      add = length($0) + 3
+      if (chunk_len + add > 1800 && buf != "") {
+        print "::error title=" label " failed::" buf
+        buf = ""
+        chunk_len = 0
+        n++
+        if (n >= 8) exit
+      }
+      buf = buf $0 "%0A"
+      chunk_len += add
+    }
+    END {
+      if (buf != "" && n < 8) print "::error title=" label " failed::" buf
+    }
+  '
 fi
 
 rm -f "$log_file"
