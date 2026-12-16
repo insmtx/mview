@@ -73,8 +73,11 @@ jobs:
         with:
           workspaces: ". -> target"
       - name: Cargo check
-        run: cargo check --workspace --all-targets
+        shell: bash
+        run: bash scripts/ci-cargo.sh "Cargo check" check --workspace --all-targets
       - name: Cargo test
-        run: cargo test --workspace
+        shell: bash
+        run: bash scripts/ci-cargo.sh "Cargo test" test --workspace
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        shell: bash
+        run: bash scripts/ci-cargo.sh "Clippy" clippy --workspace --all-targets -- -D warnings
