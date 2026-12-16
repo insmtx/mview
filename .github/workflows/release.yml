@@ -110,9 +110,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets
+          # src-tauri 属于仓库根 Cargo workspace，产物位于根目录 target/ 下。
           for dir in \
-            apps/desktop/src-tauri/target/release/bundle \
-            "apps/desktop/src-tauri/target/${{ matrix.target }}/release/bundle"; do
+            target/release/bundle \
+            "target/${{ matrix.target }}/release/bundle"; do
             if [ -d "$dir" ]; then
               cp -R "$dir"/. release-assets/
             fi
