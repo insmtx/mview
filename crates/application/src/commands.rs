@@ -4,6 +4,7 @@
 pub struct CreateSessionCommand {
     pub name: String,
     pub note: String,
+    pub start_url: String,
     pub group_id: Option<String>,
     pub tags: Vec<String>,
     pub template_id: Option<String>,
@@ -16,6 +17,7 @@ pub struct CreateSessionCommand {
 pub struct UpdateSessionCommand {
     pub name: Option<String>,
     pub note: Option<String>,
+    pub start_url: Option<String>,
     pub group_id: Option<Option<String>>,
     pub tags: Option<Vec<String>>,
     pub proxy_id: Option<Option<String>>,

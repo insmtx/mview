@@ -132,7 +132,10 @@ mod tests {
     async fn write_read_destroy_roundtrip() {
         let root = temp_root("roundtrip");
         let vault = FileSystemSnapshotVault::new(AppPaths::new(&root));
-        let blob = vault.write_ciphertext("snap-1", b"ciphertext").await.unwrap();
+        let blob = vault
+            .write_ciphertext("snap-1", b"ciphertext")
+            .await
+            .unwrap();
         assert!(blob.starts_with("snapshots/snap-"));
         assert_eq!(
             vault.read_ciphertext(&blob).await.unwrap().as_slice(),

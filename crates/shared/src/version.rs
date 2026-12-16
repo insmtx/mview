@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const DB_SCHEMA_VERSION: u32 = 1;
+pub const DB_SCHEMA_VERSION: u32 = 3;
 pub const SNAPSHOT_FORMAT_VERSION: u32 = 1;
 pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion::new(1);
 

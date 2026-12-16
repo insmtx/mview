@@ -87,6 +87,7 @@ impl TemplateService for TemplateServiceImpl {
             .create(CreateSessionCommand {
                 name: session_name.to_string(),
                 note: template.description.clone().unwrap_or_default(),
+                start_url: template.launch_config.start_url.clone().unwrap_or_default(),
                 group_id: None,
                 tags: template.tags.clone(),
                 template_id: Some(template.id.clone()),
@@ -105,8 +106,9 @@ impl TemplateService for TemplateServiceImpl {
 
     async fn import_template(&self, json: &str) -> AppResult<SessionTemplate> {
         // 先检查 schemaVersion，版本过新明确拒绝。
-        let value: serde_json::Value = serde_json::from_str(json)
-            .map_err(|e| AppError::new("VALIDATION_INVALID", format!("invalid template json: {e}")))?;
+        let value: serde_json::Value = serde_json::from_str(json).map_err(|e| {
+            AppError::new("VALIDATION_INVALID", format!("invalid template json: {e}"))
+        })?;
         if let Some(version) = value.get("schemaVersion").and_then(|v| v.as_u64()) {
             if version > CURRENT_TEMPLATE_SCHEMA_VERSION as u64 {
                 return Err(AppError::new(

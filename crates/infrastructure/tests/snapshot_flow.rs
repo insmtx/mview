@@ -27,7 +27,10 @@ struct MockRuntimeRepo;
 
 #[async_trait]
 impl RuntimeRepository for MockRuntimeRepo {
-    async fn find_active_for_session(&self, session_id: &str) -> AppResult<Option<RuntimeInstance>> {
+    async fn find_active_for_session(
+        &self,
+        session_id: &str,
+    ) -> AppResult<Option<RuntimeInstance>> {
         Ok(Some(RuntimeInstance {
             id: "rt-1".into(),
             session_id: session_id.into(),
@@ -35,6 +38,7 @@ impl RuntimeRepository for MockRuntimeRepo {
             pid: Some(123),
             process_started_at: Some(1),
             exe_path: Some("/chrome".into()),
+            chrome_version: None,
             profile_dir: "/tmp/profile".into(),
             debug_port: Some(9222),
             ws_endpoint: Some("ws://127.0.0.1:9222/devtools/browser/x".into()),
@@ -45,13 +49,19 @@ impl RuntimeRepository for MockRuntimeRepo {
             stopped_at: None,
         }))
     }
-    async fn find_active_for_profile(&self, _profile_id: &str) -> AppResult<Option<RuntimeInstance>> {
+    async fn find_active_for_profile(
+        &self,
+        _profile_id: &str,
+    ) -> AppResult<Option<RuntimeInstance>> {
         Ok(None)
     }
     async fn latest_for_session(&self, _session_id: &str) -> AppResult<Option<RuntimeInstance>> {
         Ok(None)
     }
     async fn list_active(&self) -> AppResult<Vec<RuntimeInstance>> {
+        Ok(vec![])
+    }
+    async fn list_latest(&self) -> AppResult<Vec<RuntimeInstance>> {
         Ok(vec![])
     }
     async fn save(&self, _instance: &RuntimeInstance) -> AppResult<()> {
@@ -139,8 +149,7 @@ fn fixture(name: &str) -> Fixture {
         Ok(())
     })
     .unwrap();
-    let records: Arc<dyn SnapshotRepository> =
-        Arc::new(SqliteSnapshotRepository::new(db.clone()));
+    let records: Arc<dyn SnapshotRepository> = Arc::new(SqliteSnapshotRepository::new(db.clone()));
     let vault = Arc::new(FileSystemSnapshotVault::new(paths.clone()));
     let crypto: Arc<dyn SnapshotCryptoPort> = Arc::new(SnapshotCrypto::new());
     let source: Arc<dyn SnapshotSource> = Arc::new(MockSource);
@@ -191,9 +200,8 @@ async fn create_redeem_once_and_destroy_blob() {
     assert_eq!(ticket.algorithm, SNAPSHOT_ALGORITHM);
 
     // DB 不存储明文 Token 或密钥，只存 SHA-256 哈希
-    let record: SnapshotRecord = f
-        .db
-        .with(|conn| {
+    let record: SnapshotRecord =
+        f.db.with(|conn| {
             let mut stmt = conn
                 .prepare(
                     "SELECT id, session_id, status, blob_path, algorithm, size, token_hash,
@@ -242,16 +250,18 @@ async fn create_redeem_once_and_destroy_blob() {
 
     // 密文文件不含明文 Cookie
     let ciphertext = f.vault.read_ciphertext(&record.blob_path).await.unwrap();
-    assert!(!ciphertext
-        .windows(13)
-        .any(|w| w == &b"secret-cookie"[..]));
+    assert!(!ciphertext.windows(13).any(|w| w == &b"secret-cookie"[..]));
 
     // 首次兑换成功并销毁密文
     let plaintext = f.service.redeem(&ticket.token).await.unwrap();
     let text = String::from_utf8(plaintext).unwrap();
     assert!(text.contains("secret-cookie"));
     assert_eq!(
-        f.vault.read_ciphertext(&record.blob_path).await.unwrap_err().code,
+        f.vault
+            .read_ciphertext(&record.blob_path)
+            .await
+            .unwrap_err()
+            .code,
         "SNAPSHOT_GONE"
     );
     assert_eq!(
@@ -284,13 +294,14 @@ async fn concurrent_redemption_is_at_most_once() {
     let ticket = f.service.create(command()).await.unwrap();
     let token = ticket.token.clone();
     let service = f.service.clone();
-    let (a, b) = tokio::join!(
-        service.redeem(&token),
-        service.redeem(&token),
-    );
+    let (a, b) = tokio::join!(service.redeem(&token), service.redeem(&token),);
     let successes = [a.is_ok(), b.is_ok()].iter().filter(|ok| **ok).count();
     assert_eq!(successes, 1);
-    let loser = if a.is_err() { a.err().unwrap() } else { b.err().unwrap() };
+    let loser = if a.is_err() {
+        a.err().unwrap()
+    } else {
+        b.err().unwrap()
+    };
     assert_eq!(loser.code, "SNAPSHOT_GONE");
 }
 
@@ -298,9 +309,8 @@ async fn concurrent_redemption_is_at_most_once() {
 async fn tampered_ciphertext_fails_and_is_destroyed() {
     let f = fixture("tamper");
     let ticket = f.service.create(command()).await.unwrap();
-    let record_path = f
-        .db
-        .with(|conn| {
+    let record_path =
+        f.db.with(|conn| {
             let path: String = conn
                 .query_row(
                     "SELECT blob_path FROM snapshots WHERE id = ?1",

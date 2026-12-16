@@ -3,9 +3,8 @@
 use async_trait::async_trait;
 use mview_application::commands::SessionQuery;
 use mview_application::ports::{
-    GroupRepository, OperationLogRepository, ProfileRepository, RuntimeQuery,
-    RuntimeRepository, SessionRepository, SettingsRepository, SnapshotRepository,
-    TemplateRepository,
+    GroupRepository, OperationLogRepository, ProfileRepository, RuntimeQuery, RuntimeRepository,
+    SessionRepository, SettingsRepository, SnapshotRepository, TemplateRepository,
 };
 use mview_domain::browser::BrowserState;
 use mview_domain::operation::OperationLog;
@@ -40,27 +39,29 @@ impl SqliteSessionRepository {
 }
 
 const SESSION_COLUMNS: &str =
-    "id, name, note, group_id, profile_id, proxy_id, template_id, ua_override, created_at, updated_at";
+    "id, name, note, start_url, group_id, profile_id, proxy_id, template_id, ua_override, created_at, updated_at";
 
 fn session_from_row(row: &Row<'_>) -> rusqlite::Result<Session> {
     Ok(Session {
         id: row.get(0)?,
         name: row.get(1)?,
         note: row.get(2)?,
-        group_id: row.get(3)?,
+        start_url: row.get(3)?,
+        group_id: row.get(4)?,
         tags: Vec::new(),
-        profile_id: row.get(4)?,
-        proxy_id: row.get(5)?,
-        template_id: row.get(6)?,
+        profile_id: row.get(5)?,
+        proxy_id: row.get(6)?,
+        template_id: row.get(7)?,
         extension_ids: Vec::new(),
-        ua_override: row.get(7)?,
-        created_at: row.get(8)?,
-        updated_at: row.get(9)?,
+        ua_override: row.get(8)?,
+        created_at: row.get(9)?,
+        updated_at: row.get(10)?,
     })
 }
 
 fn load_tags(conn: &Connection, session_id: &str) -> rusqlite::Result<Vec<String>> {
-    let mut stmt = conn.prepare("SELECT tag FROM session_tags WHERE session_id = ?1 ORDER BY tag")?;
+    let mut stmt =
+        conn.prepare("SELECT tag FROM session_tags WHERE session_id = ?1 ORDER BY tag")?;
     let rows = stmt.query_map([session_id], |r| r.get::<_, String>(0))?;
     rows.collect()
 }
@@ -150,11 +151,12 @@ impl SessionRepository for SqliteSessionRepository {
         self.db.with_transaction(|tx| {
             tx.execute(
                 "INSERT INTO sessions
-                    (id, name, note, group_id, profile_id, proxy_id, template_id, ua_override, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                    (id, name, note, start_url, group_id, profile_id, proxy_id, template_id, ua_override, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
                  ON CONFLICT(id) DO UPDATE SET
                     name = excluded.name,
                     note = excluded.note,
+                    start_url = excluded.start_url,
                     group_id = excluded.group_id,
                     profile_id = excluded.profile_id,
                     proxy_id = excluded.proxy_id,
@@ -165,6 +167,7 @@ impl SessionRepository for SqliteSessionRepository {
                     session.id,
                     session.name,
                     session.note,
+                    session.start_url,
                     session.group_id,
                     session.profile_id,
                     session.proxy_id,
@@ -246,7 +249,9 @@ impl GroupRepository for SqliteGroupRepository {
     async fn list_groups(&self) -> AppResult<Vec<SessionGroup>> {
         self.db.with(|conn| {
             let mut stmt = conn
-                .prepare("SELECT id, name, sort_order FROM session_groups ORDER BY sort_order, name")
+                .prepare(
+                    "SELECT id, name, sort_order FROM session_groups ORDER BY sort_order, name",
+                )
                 .map_err(|e| sql_err("list groups", e))?;
             let rows = stmt
                 .query_map([], |row| {
@@ -420,7 +425,11 @@ impl TemplateRepository for SqliteTemplateRepository {
                 .map_err(|e| sql_err("list templates", e))?;
             let rows = stmt
                 .query_map([], |row| {
-                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?))
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                    ))
                 })
                 .map_err(|e| sql_err("list templates", e))?;
             let mut templates = Vec::new();
@@ -582,9 +591,11 @@ impl SqliteSettingsRepository {
 impl SettingsRepository for SqliteSettingsRepository {
     async fn get(&self, key: &str) -> AppResult<Option<String>> {
         self.db.with(|conn| {
-            conn.query_row("SELECT value FROM app_settings WHERE key = ?1", [key], |r| {
-                r.get(0)
-            })
+            conn.query_row(
+                "SELECT value FROM app_settings WHERE key = ?1",
+                [key],
+                |r| r.get(0),
+            )
             .optional()
             .map_err(|e| sql_err("get setting", e))
         })
@@ -662,13 +673,13 @@ impl SqliteRuntimeRepository {
     }
 }
 
-const RUNTIME_COLUMNS: &str = "id, session_id, profile_id, pid, process_started_at, exe_path, profile_dir, debug_port, ws_endpoint, state, last_heartbeat_at, error_code, started_at, stopped_at";
+const RUNTIME_COLUMNS: &str = "id, session_id, profile_id, pid, process_started_at, exe_path, chrome_version, profile_dir, debug_port, ws_endpoint, state, last_heartbeat_at, error_code, started_at, stopped_at";
 
 fn runtime_from_row(row: &Row<'_>) -> rusqlite::Result<RuntimeInstance> {
-    let state_raw: String = row.get(9)?;
+    let state_raw: String = row.get(10)?;
     let state = state_raw.parse::<BrowserState>().map_err(|_| {
         rusqlite::Error::FromSqlConversionFailure(
-            9,
+            10,
             rusqlite::types::Type::Text,
             Box::new(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
@@ -680,23 +691,31 @@ fn runtime_from_row(row: &Row<'_>) -> rusqlite::Result<RuntimeInstance> {
         id: row.get(0)?,
         session_id: row.get(1)?,
         profile_id: row.get(2)?,
-        pid: row.get::<_, Option<i64>>(3)?.and_then(|p| u32::try_from(p).ok()),
+        pid: row
+            .get::<_, Option<i64>>(3)?
+            .and_then(|p| u32::try_from(p).ok()),
         process_started_at: row.get(4)?,
         exe_path: row.get(5)?,
-        profile_dir: row.get(6)?,
-        debug_port: row.get::<_, Option<i64>>(7)?.and_then(|p| u16::try_from(p).ok()),
-        ws_endpoint: row.get(8)?,
+        chrome_version: row.get(6)?,
+        profile_dir: row.get(7)?,
+        debug_port: row
+            .get::<_, Option<i64>>(8)?
+            .and_then(|p| u16::try_from(p).ok()),
+        ws_endpoint: row.get(9)?,
         state,
-        last_heartbeat_at: row.get(10)?,
-        error_code: row.get(11)?,
-        started_at: row.get(12)?,
-        stopped_at: row.get(13)?,
+        last_heartbeat_at: row.get(11)?,
+        error_code: row.get(12)?,
+        started_at: row.get(13)?,
+        stopped_at: row.get(14)?,
     })
 }
 
 #[async_trait]
 impl RuntimeRepository for SqliteRuntimeRepository {
-    async fn find_active_for_session(&self, session_id: &str) -> AppResult<Option<RuntimeInstance>> {
+    async fn find_active_for_session(
+        &self,
+        session_id: &str,
+    ) -> AppResult<Option<RuntimeInstance>> {
         self.db.with(|conn| {
             let sql = format!(
                 "SELECT {RUNTIME_COLUMNS} FROM runtime_instances
@@ -754,17 +773,40 @@ impl RuntimeRepository for SqliteRuntimeRepository {
         })
     }
 
+    async fn list_latest(&self) -> AppResult<Vec<RuntimeInstance>> {
+        self.db.with(|conn| {
+            let sql = format!(
+                "SELECT {RUNTIME_COLUMNS} FROM runtime_instances r
+                 WHERE r.rowid = (
+                    SELECT r2.rowid FROM runtime_instances r2
+                    WHERE r2.session_id = r.session_id
+                    ORDER BY r2.started_at DESC, r2.id DESC LIMIT 1
+                 )"
+            );
+            let mut stmt = conn
+                .prepare(&sql)
+                .map_err(|e| sql_err("list latest runtimes", e))?;
+            let rows = stmt
+                .query_map([], runtime_from_row)
+                .map_err(|e| sql_err("list latest runtimes", e))?;
+            rows.collect::<Result<Vec<_>, _>>()
+                .map_err(|e| sql_err("list latest runtime row", e))
+        })
+    }
+
     async fn save(&self, instance: &RuntimeInstance) -> AppResult<()> {
         self.db.with(|conn| {
             conn.execute(
                 "INSERT INTO runtime_instances
-                    (id, session_id, profile_id, pid, process_started_at, exe_path, profile_dir,
-                     debug_port, ws_endpoint, state, last_heartbeat_at, error_code, started_at, stopped_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+                    (id, session_id, profile_id, pid, process_started_at, exe_path, chrome_version,
+                     profile_dir, debug_port, ws_endpoint, state, last_heartbeat_at, error_code,
+                     started_at, stopped_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
                  ON CONFLICT(id) DO UPDATE SET
                     pid = excluded.pid,
                     process_started_at = excluded.process_started_at,
                     exe_path = excluded.exe_path,
+                    chrome_version = excluded.chrome_version,
                     profile_dir = excluded.profile_dir,
                     debug_port = excluded.debug_port,
                     ws_endpoint = excluded.ws_endpoint,
@@ -779,6 +821,7 @@ impl RuntimeRepository for SqliteRuntimeRepository {
                     instance.pid.map(i64::from),
                     instance.process_started_at,
                     instance.exe_path,
+                    instance.chrome_version,
                     instance.profile_dir,
                     instance.debug_port.map(i64::from),
                     instance.ws_endpoint,

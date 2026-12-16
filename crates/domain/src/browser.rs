@@ -59,7 +59,9 @@ impl FromStr for BrowserState {
             "crashed" => Ok(Self::Crashed),
             "recovering" => Ok(Self::Recovering),
             "error" => Ok(Self::Error),
-            other => Err(DomainError::Validation(format!("unknown browser state: {other}"))),
+            other => Err(DomainError::Validation(format!(
+                "unknown browser state: {other}"
+            ))),
         }
     }
 }

@@ -20,7 +20,10 @@ pub struct AppInfo {
 pub enum PortPolicyDto {
     #[default]
     Dynamic,
-    FixedRange { start: u16, end: u16 },
+    FixedRange {
+        start: u16,
+        end: u16,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,6 +128,41 @@ pub struct DiagnosticsExportDto {
     pub path: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChromeProbeInput {
+    /// 为空时自动探测系统 Chrome。
+    #[serde(default)]
+    pub path: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChromeProbeDto {
+    pub path: String,
+    pub version: Option<String>,
+}
+
+/// Profile 数据库元数据与文件系统目录一致性检查报告。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileConsistencyIssueDto {
+    /// missing_directory / orphan_directory / size_mismatch
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_id: Option<String>,
+    pub directory: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileConsistencyReportDto {
+    pub profile_count: u32,
+    pub directory_count: u32,
+    pub issues: Vec<ProfileConsistencyIssueDto>,
+}
+
 // ---------------------------------------------------------------------------
 // Sessions / Groups
 // ---------------------------------------------------------------------------
@@ -135,6 +173,8 @@ pub struct CreateSessionInput {
     pub name: String,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub start_url: String,
     #[serde(default)]
     pub group_id: Option<String>,
     #[serde(default)]
@@ -156,6 +196,8 @@ pub struct UpdateSessionInput {
     pub name: Option<String>,
     #[serde(default)]
     pub note: Option<String>,
+    #[serde(default)]
+    pub start_url: Option<String>,
     #[serde(default)]
     pub group_id: Option<Option<String>>,
     #[serde(default)]
@@ -211,6 +253,7 @@ pub struct SessionDto {
     pub id: String,
     pub name: String,
     pub note: String,
+    pub start_url: String,
     pub group_id: Option<String>,
     pub tags: Vec<String>,
     pub profile_id: String,
@@ -238,6 +281,74 @@ pub struct RuntimeSnapshotDto {
     pub state: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chrome_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exe_path: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// Session Import / Export (configuration only, no Cookie/browser data)
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportSessionDto {
+    pub json: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportSessionInput {
+    pub json: String,
+}
+
+// ---------------------------------------------------------------------------
+// Batch Operations / Task Summary
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchSessionsInput {
+    pub session_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskIdInput {
+    pub task_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskDetailDto {
+    pub task_id: String,
+    pub operation: String,
+    /// pending / running / completed / cancelled
+    pub status: String,
+    pub summary: crate::events::TaskSummary,
+}
+
+// ---------------------------------------------------------------------------
+// Resource Usage
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceUsageDto {
+    pub session_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_percent: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_bytes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle_count: Option<u32>,
+    pub process_count: u32,
+    pub sampled_at_ms: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

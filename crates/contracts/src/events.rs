@@ -6,11 +6,35 @@ use crate::error_codes::ErrorCode;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct TaskErrorPayload {
+    pub code: String,
+    pub message: String,
+    #[serde(default)]
+    pub retryable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskItemSummary {
+    pub session_id: String,
+    pub task_id: String,
+    /// pending / running / success / failed / cancelled
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<TaskErrorPayload>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TaskSummary {
     pub total: u32,
     pub succeeded: u32,
     pub failed: u32,
     pub skipped: u32,
+    #[serde(default)]
+    pub cancelled: u32,
+    #[serde(default)]
+    pub items: Vec<TaskItemSummary>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

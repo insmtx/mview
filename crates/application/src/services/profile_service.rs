@@ -10,6 +10,24 @@ use uuid::Uuid;
 
 use crate::ports::{ProfileFs, ProfileRepository, RuntimeQuery};
 
+/// Profile 一致性检查中的单条问题。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProfileConsistencyIssue {
+    /// missing_directory / orphan_directory / size_mismatch
+    pub kind: String,
+    pub profile_id: Option<String>,
+    pub directory: String,
+    pub message: String,
+}
+
+/// 数据库元数据与受管 Profile 目录的一致性检查结果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProfileConsistencyReport {
+    pub profile_count: u32,
+    pub directory_count: u32,
+    pub issues: Vec<ProfileConsistencyIssue>,
+}
+
 #[async_trait]
 pub trait ProfileService: Send + Sync {
     async fn create_profile(&self) -> AppResult<Profile>;
@@ -18,6 +36,8 @@ pub trait ProfileService: Send + Sync {
     async fn stat(&self, profile_id: &str) -> AppResult<ProfileStat>;
     async fn get(&self, profile_id: &str) -> AppResult<Option<Profile>>;
     async fn list(&self) -> AppResult<Vec<Profile>>;
+    /// 检查数据库元数据与磁盘目录是否一致（缺失目录、孤立目录、大小不一致）。
+    async fn check_consistency(&self) -> AppResult<ProfileConsistencyReport>;
 }
 
 pub struct ProfileServiceImpl {
@@ -132,5 +152,52 @@ impl ProfileService for ProfileServiceImpl {
 
     async fn list(&self) -> AppResult<Vec<Profile>> {
         self.profiles.list().await
+    }
+
+    async fn check_consistency(&self) -> AppResult<ProfileConsistencyReport> {
+        let profiles = self.profiles.list().await?;
+        let directories = self.fs.list_directories().await?;
+        let mut issues = Vec::new();
+
+        for profile in &profiles {
+            let stat = self.fs.stat(&profile.id).await?;
+            if !stat.exists {
+                issues.push(ProfileConsistencyIssue {
+                    kind: "missing_directory".to_string(),
+                    profile_id: Some(profile.id.clone()),
+                    directory: profile.directory.clone(),
+                    message: "profile metadata exists but directory is missing".to_string(),
+                });
+            } else if stat.size != profile.size {
+                issues.push(ProfileConsistencyIssue {
+                    kind: "size_mismatch".to_string(),
+                    profile_id: Some(profile.id.clone()),
+                    directory: profile.directory.clone(),
+                    message: format!(
+                        "recorded size {} differs from on-disk size {}",
+                        profile.size, stat.size
+                    ),
+                });
+            }
+        }
+
+        let known_profile_ids: std::collections::HashSet<&str> =
+            profiles.iter().map(|p| p.id.as_str()).collect();
+        for directory in &directories {
+            if !known_profile_ids.contains(directory.as_str()) {
+                issues.push(ProfileConsistencyIssue {
+                    kind: "orphan_directory".to_string(),
+                    profile_id: None,
+                    directory: format!("profiles/{directory}"),
+                    message: "profile directory has no database metadata".to_string(),
+                });
+            }
+        }
+
+        Ok(ProfileConsistencyReport {
+            profile_count: profiles.len() as u32,
+            directory_count: directories.len() as u32,
+            issues,
+        })
     }
 }

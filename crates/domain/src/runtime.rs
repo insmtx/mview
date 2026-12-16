@@ -14,6 +14,8 @@ pub struct RuntimeInstance {
     /// 进程启动时间（Unix 秒），与 PID / exePath / profileDir 组成身份四元组。
     pub process_started_at: Option<i64>,
     pub exe_path: Option<String>,
+    /// 启动该实例时探测到的 Chrome 版本（路径由 `exe_path` 记录）。
+    pub chrome_version: Option<String>,
     pub profile_dir: String,
     pub debug_port: Option<u16>,
     pub ws_endpoint: Option<String>,

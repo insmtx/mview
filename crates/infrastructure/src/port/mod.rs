@@ -118,17 +118,29 @@ mod tests {
 
     #[test]
     fn fixed_range_allocates_and_releases_distinct_ports() {
-        let allocator = PortAllocator::new();
-        // 在高端临时端口区间寻找一个当前可用端口作为测试区间
-        let base = (50_000..60_000)
-            .find(|p| is_port_available(*p) && is_port_available(*p + 1))
-            .unwrap();
-        let mode = PortMode::FixedRange {
-            start: base,
-            end: base + 1,
-        };
-        let lease1 = allocator.acquire(&mode, "s1").unwrap();
-        let lease2 = allocator.acquire(&mode, "s2").unwrap();
+        // 在高端临时端口区间寻找一个当前可同时租出两个端口的测试区间；
+        // OS 端口存在并发抢占，采用直接尝试分配避免检查与使用之间的竞态。
+        let mut chosen = None;
+        for base in (50_000..60_000).step_by(2) {
+            if !is_port_available(base) || !is_port_available(base + 1) {
+                continue;
+            }
+            let mode = PortMode::FixedRange {
+                start: base,
+                end: base + 1,
+            };
+            let allocator = PortAllocator::new();
+            let Ok(lease1) = allocator.acquire(&mode, "s1") else {
+                continue;
+            };
+            let Ok(lease2) = allocator.acquire(&mode, "s2") else {
+                allocator.release(&lease1);
+                continue;
+            };
+            chosen = Some((allocator, mode, lease1, lease2));
+            break;
+        }
+        let (allocator, mode, lease1, lease2) = chosen.expect("no free port pair in range");
         assert_ne!(lease1.port, lease2.port);
         let err = allocator.acquire(&mode, "s3").unwrap_err();
         assert_eq!(err.code, "PORT_UNAVAILABLE");

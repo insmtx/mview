@@ -1886,7 +1886,7 @@ dependencies = [
 
 [[package]]
 name = "mview-application"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "mview-domain",
@@ -1901,7 +1901,7 @@ dependencies = [
 
 [[package]]
 name = "mview-contracts"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mview-shared",
  "serde",
@@ -1910,7 +1910,7 @@ dependencies = [
 
 [[package]]
 name = "mview-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mview-application",
  "mview-contracts",
@@ -1928,7 +1928,7 @@ dependencies = [
 
 [[package]]
 name = "mview-domain"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -1937,7 +1937,7 @@ dependencies = [
 
 [[package]]
 name = "mview-infrastructure"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "chacha20poly1305",
@@ -1963,7 +1963,7 @@ dependencies = [
 
 [[package]]
 name = "mview-relay"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mview-contracts",
  "mview-shared",
@@ -1977,7 +1977,7 @@ dependencies = [
 
 [[package]]
 name = "mview-shared"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",

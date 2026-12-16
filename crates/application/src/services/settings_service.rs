@@ -31,9 +31,8 @@ impl SettingsService for SettingsServiceImpl {
     async fn get(&self) -> AppResult<AppSettings> {
         match self.repo.get(SETTINGS_KEY).await? {
             None => Ok(AppSettings::default()),
-            Some(raw) => serde_json::from_str(&raw).map_err(|e| {
-                AppError::internal(format!("stored settings are corrupted: {e}"))
-            }),
+            Some(raw) => serde_json::from_str(&raw)
+                .map_err(|e| AppError::internal(format!("stored settings are corrupted: {e}"))),
         }
     }
 

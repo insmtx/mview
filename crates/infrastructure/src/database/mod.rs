@@ -12,8 +12,8 @@ use rusqlite::Connection;
 pub use migrations::{apply_migrations, Migration, MIGRATIONS};
 pub use repositories::{
     SqliteGroupRepository, SqliteOperationLogRepository, SqliteProfileRepository,
-    SqliteRuntimeQuery, SqliteRuntimeRepository, SqliteSessionRepository,
-    SqliteSettingsRepository, SqliteSnapshotRepository, SqliteTemplateRepository,
+    SqliteRuntimeQuery, SqliteRuntimeRepository, SqliteSessionRepository, SqliteSettingsRepository,
+    SqliteSnapshotRepository, SqliteTemplateRepository,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -37,8 +37,12 @@ impl DatabaseError {
                     "database schema version {found} is newer than supported version {supported}"
                 ),
             ),
-            Self::Sqlite(err) => AppError::new("SYSTEM_DATABASE_ERROR", format!("sqlite error: {err}")),
-            Self::Io(err) => AppError::new("SYSTEM_DATABASE_ERROR", format!("database io error: {err}")),
+            Self::Sqlite(err) => {
+                AppError::new("SYSTEM_DATABASE_ERROR", format!("sqlite error: {err}"))
+            }
+            Self::Io(err) => {
+                AppError::new("SYSTEM_DATABASE_ERROR", format!("database io error: {err}"))
+            }
             Self::InvalidMigration(msg) => {
                 AppError::new("SYSTEM_DATABASE_ERROR", format!("migration error: {msg}"))
             }
@@ -83,9 +87,12 @@ impl Db {
 
     /// 在单连接互斥保护下执行数据库操作。
     pub fn with<T>(&self, f: impl FnOnce(&mut Connection) -> AppResult<T>) -> AppResult<T> {
-        let mut conn = self
-            .lock()
-            .map_err(|e| AppError::new("SYSTEM_DATABASE_ERROR", format!("database lock failed: {e}")))?;
+        let mut conn = self.lock().map_err(|e| {
+            AppError::new(
+                "SYSTEM_DATABASE_ERROR",
+                format!("database lock failed: {e}"),
+            )
+        })?;
         f(&mut conn)
     }
 
@@ -94,15 +101,19 @@ impl Db {
         &self,
         f: impl FnOnce(&rusqlite::Transaction<'_>) -> AppResult<T>,
     ) -> AppResult<T> {
-        let mut conn = self
-            .lock()
-            .map_err(|e| AppError::new("SYSTEM_DATABASE_ERROR", format!("database lock failed: {e}")))?;
-        let tx = conn
-            .transaction()
-            .map_err(|e| AppError::new("SYSTEM_DATABASE_ERROR", format!("begin transaction: {e}")))?;
+        let mut conn = self.lock().map_err(|e| {
+            AppError::new(
+                "SYSTEM_DATABASE_ERROR",
+                format!("database lock failed: {e}"),
+            )
+        })?;
+        let tx = conn.transaction().map_err(|e| {
+            AppError::new("SYSTEM_DATABASE_ERROR", format!("begin transaction: {e}"))
+        })?;
         let value = f(&tx)?;
-        tx.commit()
-            .map_err(|e| AppError::new("SYSTEM_DATABASE_ERROR", format!("commit transaction: {e}")))?;
+        tx.commit().map_err(|e| {
+            AppError::new("SYSTEM_DATABASE_ERROR", format!("commit transaction: {e}"))
+        })?;
         Ok(value)
     }
 
@@ -181,6 +192,9 @@ mod tests {
         )
         .unwrap();
         let err = apply_migrations(&mut conn, MIGRATIONS).unwrap_err();
-        assert!(matches!(err, DatabaseError::SchemaTooNew { found: 999, .. }));
+        assert!(matches!(
+            err,
+            DatabaseError::SchemaTooNew { found: 999, .. }
+        ));
     }
 }

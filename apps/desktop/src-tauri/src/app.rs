@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use mview_application::ports::OperationLogRepository;
+use mview_application::ports::{OperationLogRepository, ResourceMonitor};
 use mview_application::services::lifecycle_service::LifecycleService;
 use mview_application::services::profile_service::ProfileService;
 use mview_application::services::session_service::SessionService;
 use mview_application::services::settings_service::SettingsService;
 use mview_application::services::template_service::TemplateService;
-use mview_contracts::events::RuntimeEvent;
 use mview_application::EventBus;
+use mview_contracts::events::{RuntimeEvent, TaskErrorPayload, TaskItemSummary, TaskSummary};
 use mview_domain::browser::BrowserState;
 use mview_domain::events::DomainEvent;
 use mview_infrastructure::AppPaths;
@@ -24,20 +24,17 @@ pub struct AppState {
     pub events: EventBus,
     pub settings: Arc<dyn SettingsService>,
     pub sessions: Arc<dyn SessionService>,
-    #[allow(dead_code)]
     pub profiles: Arc<dyn ProfileService>,
     pub templates: Arc<dyn TemplateService>,
     pub lifecycle: Arc<dyn LifecycleService>,
-    #[allow(dead_code)]
     pub runtime: Arc<dyn mview_application::ports::BrowserRuntime>,
+    pub monitor: Arc<dyn ResourceMonitor>,
     pub logs: Arc<dyn OperationLogRepository>,
 }
 
 fn to_runtime_event(event: &DomainEvent) -> Option<RuntimeEvent> {
     match event {
-        DomainEvent::SessionStateChanged {
-            session_id, to, ..
-        } => match to {
+        DomainEvent::SessionStateChanged { session_id, to, .. } => match to {
             BrowserState::Starting => Some(RuntimeEvent::SessionStarting {
                 session_id: session_id.clone(),
             }),
@@ -56,12 +53,44 @@ fn to_runtime_event(event: &DomainEvent) -> Option<RuntimeEvent> {
             }),
             BrowserState::Recovering | BrowserState::Error => None,
         },
-        DomainEvent::SessionCrashed { session_id, reason } => {
-            Some(RuntimeEvent::SessionCrashed {
-                session_id: session_id.clone(),
-                reason: reason.clone(),
-            })
-        }
+        DomainEvent::SessionCrashed { session_id, reason } => Some(RuntimeEvent::SessionCrashed {
+            session_id: session_id.clone(),
+            reason: reason.clone(),
+        }),
+        DomainEvent::TaskProgress {
+            task_id,
+            status,
+            total,
+            succeeded,
+            failed,
+            skipped,
+            cancelled,
+            items,
+            ..
+        } => Some(RuntimeEvent::TaskProgress {
+            task_id: task_id.clone(),
+            status: status.clone(),
+            summary: TaskSummary {
+                total: *total,
+                succeeded: *succeeded,
+                failed: *failed,
+                skipped: *skipped,
+                cancelled: *cancelled,
+                items: items
+                    .iter()
+                    .map(|item| TaskItemSummary {
+                        session_id: item.session_id.clone(),
+                        task_id: item.task_id.clone(),
+                        status: item.status.clone(),
+                        error: item.error_code.as_ref().map(|code| TaskErrorPayload {
+                            code: code.clone(),
+                            message: item.error_message.clone().unwrap_or_default(),
+                            retryable: item.retryable,
+                        }),
+                    })
+                    .collect(),
+            },
+        }),
         DomainEvent::SnapshotChanged { .. } => None,
     }
 }
@@ -85,6 +114,16 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 if let Err(err) = reconcile_state.lifecycle.reconcile().await {
                     tracing::warn!(%err, "runtime reconcile failed");
+                }
+                // 应用持久化的批量并发上限。
+                if let Ok(settings) = reconcile_state.settings.get().await {
+                    if let Err(err) = reconcile_state
+                        .lifecycle
+                        .set_max_concurrency(settings.max_batch_concurrency)
+                        .await
+                    {
+                        tracing::warn!(%err, "apply batch concurrency failed");
+                    }
                 }
             });
 
@@ -129,6 +168,18 @@ pub fn run() {
             commands::stop_session,
             commands::restart_session,
             commands::get_session_runtime,
+            commands::list_session_runtimes,
+            commands::batch_start_sessions,
+            commands::batch_stop_sessions,
+            commands::batch_restart_sessions,
+            commands::get_task,
+            commands::cancel_task,
+            commands::probe_chrome,
+            commands::check_profile_consistency,
+            commands::export_session,
+            commands::import_session,
+            commands::list_session_resource_usage,
+            commands::get_session_resource_usage,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run mview desktop application");

@@ -9,6 +9,8 @@ pub struct Session {
     pub name: String,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub start_url: String,
     pub group_id: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
@@ -47,8 +49,31 @@ impl Session {
         Ok(())
     }
 
+    pub fn validate_start_url(url: &str) -> Result<(), crate::DomainError> {
+        let trimmed = url.trim();
+        if trimmed.is_empty() {
+            return Ok(());
+        }
+        if trimmed.starts_with('-') || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+        {
+            return Err(crate::DomainError::Validation(
+                "start url must be a plain URL without whitespace or leading '-'".into(),
+            ));
+        }
+        if !(trimmed.starts_with("http://")
+            || trimmed.starts_with("https://")
+            || trimmed == "about:blank")
+        {
+            return Err(crate::DomainError::Validation(
+                "start url must start with http:// or https://".into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub fn validate(&self) -> Result<(), crate::DomainError> {
         Self::validate_name(&self.name)?;
+        Self::validate_start_url(&self.start_url)?;
         if self.id.trim().is_empty() || self.profile_id.trim().is_empty() {
             return Err(crate::DomainError::Validation(
                 "session id and profile id must not be empty".into(),

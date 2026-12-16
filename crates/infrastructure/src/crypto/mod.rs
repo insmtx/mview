@@ -91,10 +91,7 @@ impl SnapshotCryptoPort for SnapshotCrypto {
 
     fn decrypt(&self, key: &[u8], ciphertext: &[u8], aad: &[u8]) -> AppResult<Vec<u8>> {
         if key.len() != KEY_LEN {
-            return Err(AppError::new(
-                "SNAPSHOT_GONE",
-                "snapshot token is invalid",
-            ));
+            return Err(AppError::new("SNAPSHOT_GONE", "snapshot token is invalid"));
         }
         if ciphertext.len() < HEADER_LEN || ciphertext[..4] != SNAPSHOT_CIPHER_MAGIC[..] {
             return Err(AppError::new(
@@ -118,10 +115,7 @@ impl SnapshotCryptoPort for SnapshotCrypto {
         let body = &ciphertext[HEADER_LEN..];
         let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
         cipher
-            .decrypt(
-                XNonce::from_slice(nonce),
-                Payload { msg: body, aad },
-            )
+            .decrypt(XNonce::from_slice(nonce), Payload { msg: body, aad })
             .map_err(|_| AppError::new("SNAPSHOT_GONE", "snapshot decryption failed"))
     }
 

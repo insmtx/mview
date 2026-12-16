@@ -195,6 +195,26 @@ impl ProfileFs for FileSystemProfileFs {
             exists: true,
         })
     }
+
+    async fn list_directories(&self) -> AppResult<Vec<String>> {
+        let base = self.paths.profiles_dir();
+        if !base.exists() {
+            return Ok(Vec::new());
+        }
+        let mut names = Vec::new();
+        let entries = fs::read_dir(&base).map_err(|e| io_err("list profiles dir", e))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| io_err("read profiles entry", e))?;
+            let file_type = entry
+                .file_type()
+                .map_err(|e| io_err("profiles entry type", e))?;
+            if file_type.is_dir() {
+                names.push(entry.file_name().to_string_lossy().into_owned());
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
 }
 
 #[cfg(test)]

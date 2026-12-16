@@ -10,7 +10,10 @@ use crate::error::{DomainError, DomainResult};
 pub enum PortMode {
     #[default]
     Dynamic,
-    FixedRange { start: u16, end: u16 },
+    FixedRange {
+        start: u16,
+        end: u16,
+    },
 }
 
 impl PortMode {
@@ -80,8 +83,11 @@ mod tests {
 
     #[test]
     fn rejects_invalid_range() {
-        assert!(PortMode::FixedRange { start: 30000, end: 20000 }
-            .validate()
-            .is_err());
+        assert!(PortMode::FixedRange {
+            start: 30000,
+            end: 20000
+        }
+        .validate()
+        .is_err());
     }
 }

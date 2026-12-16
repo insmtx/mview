@@ -8,9 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 
 use async_trait::async_trait;
-use mview_application::ports::{
-    LaunchSpec, LaunchedProcess, ProcessIdentity, ProcessSupervisor,
-};
+use mview_application::ports::{LaunchSpec, LaunchedProcess, ProcessIdentity, ProcessSupervisor};
 use mview_shared::error::{AppError, AppResult};
 use mview_shared::now_unix_secs;
 
@@ -185,7 +183,11 @@ pub fn identity_matches(observed_identity: &ProcessIdentity, current: &ProcessOb
     if (observed_identity.started_at - current.started_at).abs() > START_TIME_TOLERANCE_SECS {
         return false;
     }
-    if !exe_matches(&observed_identity.exe_path, &current.exe_path, &current.command_line) {
+    if !exe_matches(
+        &observed_identity.exe_path,
+        &current.exe_path,
+        &current.command_line,
+    ) {
         return false;
     }
     if observed_identity.profile_dir.is_empty() {
@@ -247,11 +249,7 @@ pub fn parse_elapsed_secs(raw: &str) -> Option<i64> {
         ),
         _ => return None,
     };
-    if !(0..60).contains(&minutes)
-        || !(0..60).contains(&seconds)
-        || hours < 0
-        || days < 0
-    {
+    if !(0..60).contains(&minutes) || !(0..60).contains(&seconds) || hours < 0 || days < 0 {
         return None;
     }
     Some(days * 86_400 + hours * 3_600 + minutes * 60 + seconds)

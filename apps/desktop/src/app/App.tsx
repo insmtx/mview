@@ -17,12 +17,12 @@ export function App() {
         <Route index element={<Navigate to="/sessions" replace />} />
         <Route path="/sessions" element={<SessionsPage />} />
         <Route path="/templates" element={<TemplatesPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/logs" element={<LogsPage />} />
         <Route path="/proxies" element={<ProxiesPage />} />
         <Route path="/extensions" element={<ExtensionsPage />} />
         <Route path="/snapshots" element={<SnapshotsPage />} />
         <Route path="/remote" element={<RemotePage />} />
-        <Route path="/logs" element={<LogsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/sessions" replace />} />
       </Route>
     </Routes>

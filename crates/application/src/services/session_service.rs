@@ -25,11 +25,7 @@ use crate::services::profile_service::ProfileService;
 pub trait SessionService: Send + Sync {
     async fn create(&self, command: CreateSessionCommand) -> AppResult<Session>;
     async fn update(&self, id: &str, command: UpdateSessionCommand) -> AppResult<Session>;
-    async fn clone_session(
-        &self,
-        id: &str,
-        command: CloneSessionCommand,
-    ) -> AppResult<Session>;
+    async fn clone_session(&self, id: &str, command: CloneSessionCommand) -> AppResult<Session>;
     async fn delete(&self, id: &str, options: DeleteSessionOptions) -> AppResult<()>;
     async fn get(&self, id: &str) -> AppResult<Option<Session>>;
     async fn list(&self, query: SessionQuery) -> AppResult<Vec<Session>>;
@@ -38,6 +34,33 @@ pub trait SessionService: Send + Sync {
     async fn list_groups(&self) -> AppResult<Vec<SessionGroup>>;
     async fn create_group(&self, command: CreateGroupCommand) -> AppResult<SessionGroup>;
     async fn delete_group(&self, id: &str) -> AppResult<()>;
+
+    /// 导出会话配置（仅配置，不含 Cookie / 浏览器身份数据）。
+    async fn export_session(&self, id: &str) -> AppResult<String>;
+    /// 导入会话配置：在本地创建新 Profile 与会话；未知字段忽略，版本过新拒绝。
+    async fn import_session(&self, json: &str) -> AppResult<Session>;
+}
+
+/// 会话导出载荷（配置白名单，不含任何浏览器敏感数据）。
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SessionExportPayload {
+    #[serde(default = "session_export_schema_version")]
+    schema_version: u32,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    note: String,
+    #[serde(default)]
+    start_url: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    ua_override: Option<String>,
+}
+
+fn session_export_schema_version() -> u32 {
+    1
 }
 
 pub struct SessionServiceImpl {
@@ -76,9 +99,17 @@ impl SessionServiceImpl {
 #[async_trait]
 impl SessionService for SessionServiceImpl {
     async fn create(&self, mut command: CreateSessionCommand) -> AppResult<Session> {
+        let trimmed_name = command.name.trim().to_string();
+        command.name = if trimmed_name.is_empty() {
+            "未命名会话".to_string()
+        } else {
+            trimmed_name
+        };
         Session::validate_name(&command.name)
             .map_err(|e| AppError::new("VALIDATION_INVALID", e.to_string()))?;
-        command.name = command.name.trim().to_string();
+        command.start_url = command.start_url.trim().to_string();
+        Session::validate_start_url(&command.start_url)
+            .map_err(|e| AppError::new("VALIDATION_INVALID", e.to_string()))?;
 
         // 模板复用：校验模板存在，并补齐未显式提供的配置。
         if let Some(template_id) = &command.template_id {
@@ -104,6 +135,7 @@ impl SessionService for SessionServiceImpl {
             id: Uuid::new_v4().to_string(),
             name: command.name,
             note: command.note,
+            start_url: command.start_url,
             group_id: command.group_id,
             tags: command.tags,
             profile_id: profile.id.clone(),
@@ -156,9 +188,21 @@ impl SessionService for SessionServiceImpl {
         if let Some(note) = command.note {
             session.note = note;
         }
+        if let Some(start_url) = command.start_url {
+            let start_url = start_url.trim().to_string();
+            Session::validate_start_url(&start_url)
+                .map_err(|e| AppError::new("VALIDATION_INVALID", e.to_string()))?;
+            session.start_url = start_url;
+        }
         if let Some(group_id) = command.group_id {
             if let Some(gid) = &group_id {
-                if !self.groups.list_groups().await?.iter().any(|g| &g.id == gid) {
+                if !self
+                    .groups
+                    .list_groups()
+                    .await?
+                    .iter()
+                    .any(|g| &g.id == gid)
+                {
                     return Err(AppError::new("VALIDATION_NOT_FOUND", "group not found"));
                 }
             }
@@ -189,11 +233,7 @@ impl SessionService for SessionServiceImpl {
         Ok(session)
     }
 
-    async fn clone_session(
-        &self,
-        id: &str,
-        command: CloneSessionCommand,
-    ) -> AppResult<Session> {
+    async fn clone_session(&self, id: &str, command: CloneSessionCommand) -> AppResult<Session> {
         let source = self
             .sessions
             .get(id)
@@ -221,6 +261,7 @@ impl SessionService for SessionServiceImpl {
             id: Uuid::new_v4().to_string(),
             name: name.trim().to_string(),
             note: source.note.clone(),
+            start_url: source.start_url.clone(),
             group_id: source.group_id.clone(),
             tags: source.tags.clone(),
             profile_id: profile.id.clone(),
@@ -314,7 +355,15 @@ impl SessionService for SessionServiceImpl {
 
     async fn list(&self, query: SessionQuery) -> AppResult<Vec<Session>> {
         if let Some(state) = &query.state {
-            let valid = ["starting", "running", "stopping", "crashed", "recovering", "error", "stopped"];
+            let valid = [
+                "starting",
+                "running",
+                "stopping",
+                "crashed",
+                "recovering",
+                "error",
+                "stopped",
+            ];
             if !state.is_empty() && !valid.contains(&state.as_str()) {
                 return Err(AppError::new(
                     "VALIDATION_INVALID",
@@ -337,7 +386,13 @@ impl SessionService for SessionServiceImpl {
                 "group name must not be empty",
             ));
         }
-        if self.groups.list_groups().await?.iter().any(|g| g.name == name) {
+        if self
+            .groups
+            .list_groups()
+            .await?
+            .iter()
+            .any(|g| g.name == name)
+        {
             return Err(AppError::new(
                 "VALIDATION_CONFLICT",
                 "group name already exists",
@@ -357,5 +412,56 @@ impl SessionService for SessionServiceImpl {
             return Err(AppError::new("VALIDATION_NOT_FOUND", "group not found"));
         }
         self.groups.delete_group(id).await
+    }
+
+    async fn export_session(&self, id: &str) -> AppResult<String> {
+        let session = self
+            .sessions
+            .get(id)
+            .await?
+            .ok_or_else(|| AppError::new("SESSION_NOT_FOUND", "session not found"))?;
+        let payload = SessionExportPayload {
+            schema_version: 1,
+            name: session.name,
+            note: session.note,
+            start_url: session.start_url,
+            tags: session.tags,
+            ua_override: session.ua_override,
+        };
+        serde_json::to_string_pretty(&payload)
+            .map_err(|e| AppError::internal(format!("failed to serialize session: {e}")))
+    }
+
+    async fn import_session(&self, json: &str) -> AppResult<Session> {
+        let value: serde_json::Value = serde_json::from_str(json).map_err(|e| {
+            AppError::new("VALIDATION_INVALID", format!("invalid session json: {e}"))
+        })?;
+        if let Some(version) = value.get("schemaVersion").and_then(|v| v.as_u64()) {
+            if version > 1 {
+                return Err(AppError::new(
+                    "VALIDATION_INVALID",
+                    format!("session export schemaVersion {version} is newer than supported 1"),
+                ));
+            }
+        }
+        // 未知字段忽略；缺失字段使用默认值，随后经领域校验补全。
+        let payload: SessionExportPayload = serde_json::from_value(value).map_err(|e| {
+            AppError::new(
+                "VALIDATION_INVALID",
+                format!("invalid session payload: {e}"),
+            )
+        })?;
+        self.create(CreateSessionCommand {
+            name: payload.name,
+            note: payload.note,
+            start_url: payload.start_url,
+            group_id: None,
+            tags: payload.tags,
+            template_id: None,
+            proxy_id: None,
+            extension_ids: Vec::new(),
+            ua_override: payload.ua_override,
+        })
+        .await
     }
 }

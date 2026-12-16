@@ -50,6 +50,8 @@ pub trait ProfileFs: Send + Sync {
     /// 移动到回收区后删除（失败可重试），不得越出受管目录。
     async fn remove_directory(&self, profile_id: &str) -> AppResult<()>;
     async fn stat(&self, profile_id: &str) -> AppResult<ProfileStat>;
+    /// 列出受管 profiles 根目录下的一级目录名（用于一致性检查）。
+    async fn list_directories(&self) -> AppResult<Vec<String>>;
 }
 
 #[async_trait]
@@ -82,10 +84,14 @@ pub trait RuntimeQuery: Send + Sync {
 /// `runtime_instances` 持久化接口（运行态与业务元数据分表）。
 #[async_trait]
 pub trait RuntimeRepository: Send + Sync {
-    async fn find_active_for_session(&self, session_id: &str) -> AppResult<Option<RuntimeInstance>>;
-    async fn find_active_for_profile(&self, profile_id: &str) -> AppResult<Option<RuntimeInstance>>;
+    async fn find_active_for_session(&self, session_id: &str)
+        -> AppResult<Option<RuntimeInstance>>;
+    async fn find_active_for_profile(&self, profile_id: &str)
+        -> AppResult<Option<RuntimeInstance>>;
     async fn latest_for_session(&self, session_id: &str) -> AppResult<Option<RuntimeInstance>>;
     async fn list_active(&self) -> AppResult<Vec<RuntimeInstance>>;
+    /// 每个会话返回最近一条运行态记录（包含 stopped/crashed/error）。
+    async fn list_latest(&self) -> AppResult<Vec<RuntimeInstance>>;
     async fn save(&self, instance: &RuntimeInstance) -> AppResult<()>;
 }
 
@@ -135,6 +141,9 @@ pub struct RuntimeSnapshot {
     pub session_id: String,
     pub state: BrowserState,
     pub error: Option<String>,
+    pub pid: Option<u32>,
+    pub chrome_version: Option<String>,
+    pub exe_path: Option<String>,
 }
 
 /// 浏览器运行时统一入口：所有启停、恢复、异常必须经此管理的实现处理。
@@ -142,9 +151,32 @@ pub struct RuntimeSnapshot {
 pub trait BrowserRuntime: Send + Sync {
     async fn start(&self, request: LaunchRequest) -> AppResult<RuntimeSnapshot>;
     async fn stop(&self, session_id: &str) -> AppResult<RuntimeSnapshot>;
+    /// 查询会话运行态（优先活跃实例，否则返回最近一次实例状态）。
     async fn status(&self, session_id: &str) -> AppResult<Option<RuntimeSnapshot>>;
+    /// 批量查询所有会话的最新运行态，供 UI 一次拉取权威状态。
+    async fn list_statuses(&self) -> AppResult<Vec<RuntimeSnapshot>>;
     /// 应用启动对账：扫描残留实例并收敛状态。
     async fn reconcile(&self) -> AppResult<()>;
+}
+
+/// 单会话进程树资源占用采样结果（由 Runtime 注入 PID/身份后经 OS 采集）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResourceUsage {
+    pub session_id: String,
+    pub pid: Option<u32>,
+    pub cpu_percent: Option<f64>,
+    pub memory_bytes: Option<u64>,
+    pub handle_count: Option<u32>,
+    pub process_count: u32,
+    /// 采样时刻（Unix 毫秒），用于验证节流窗口。
+    pub sampled_at_ms: i64,
+}
+
+/// 资源监控抽象：按会话进程树采集 CPU / 内存 / 句柄数并做节流。
+#[async_trait]
+pub trait ResourceMonitor: Send + Sync {
+    async fn sample(&self, session_id: &str) -> AppResult<Option<ResourceUsage>>;
+    async fn sample_all(&self) -> AppResult<Vec<ResourceUsage>>;
 }
 
 #[async_trait]

@@ -127,7 +127,10 @@ impl AppSettings {
             )));
         }
         let level = self.log_level.to_ascii_lowercase();
-        if !matches!(level.as_str(), "trace" | "debug" | "info" | "warn" | "error") {
+        if !matches!(
+            level.as_str(),
+            "trace" | "debug" | "info" | "warn" | "error"
+        ) {
             return Err(DomainError::Validation(format!(
                 "unsupported log level: {}",
                 self.log_level

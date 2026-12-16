@@ -10,11 +10,23 @@ pub struct Migration {
     pub sql: &'static str,
 }
 
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "0001_init",
-    sql: include_str!("../../../../migrations/0001_init.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "0001_init",
+        sql: include_str!("../../../../migrations/0001_init.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "0002_runtime_chrome_version",
+        sql: include_str!("../../../../migrations/0002_runtime_chrome_version.sql"),
+    },
+    Migration {
+        version: 3,
+        name: "0003_session_start_url",
+        sql: include_str!("../../../../migrations/0003_session_start_url.sql"),
+    },
+];
 
 /// 按版本号升序在事务内执行未应用的迁移；失败整体回滚。
 /// 如果数据库已存在比当前程序支持版本更新的迁移记录，则安全拒绝启动。
@@ -38,11 +50,10 @@ pub fn apply_migrations(
         );",
     )?;
 
-    let max_applied: Option<u32> = conn.query_row(
-        "SELECT MAX(version) FROM schema_migrations",
-        [],
-        |row| row.get::<_, Option<i64>>(0).map(|v| v.map(|v| v as u32)),
-    )?;
+    let max_applied: Option<u32> =
+        conn.query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+            row.get::<_, Option<i64>>(0).map(|v| v.map(|v| v as u32))
+        })?;
     if let Some(found) = max_applied {
         if found > supported {
             return Err(DatabaseError::SchemaTooNew { found, supported });

@@ -6,20 +6,25 @@ use mview_application::commands::{
     CloneSessionCommand, CreateGroupCommand, CreateSessionCommand, DeleteSessionOptions,
     SaveTemplateCommand, SessionQuery, UpdateSessionCommand,
 };
+use mview_application::ports::ResourceUsage;
+use mview_application::ports::RuntimeSnapshot;
+use mview_application::scheduler::BatchTaskSummary;
 use mview_contracts::commands::{
-    AppInfo, CloneSessionInput, CreateGroupInput, CreateSessionInput, CdpTimeoutsDto,
-    DeleteSessionInput, DiagnosticsExportDto, EnvironmentDto, ExportTemplateDto,
+    AppInfo, BatchSessionsInput, CdpTimeoutsDto, ChromeProbeDto, ChromeProbeInput,
+    CloneSessionInput, CreateGroupInput, CreateSessionInput, DeleteSessionInput,
+    DiagnosticsExportDto, EnvironmentDto, ExportSessionDto, ExportTemplateDto, ImportSessionInput,
     ImportTemplateInput, InstantiateTemplateInput, LaunchConfigDto, ListOperationLogsInput,
-    OperationLogDto, PortPolicyDto, RuntimeSnapshotDto, SaveTemplateInput, SessionDto,
-    SessionGroupDto, SessionIdInput, SessionQueryInput, SessionTemplateDto, SettingsDto,
+    OperationLogDto, PortPolicyDto, ProfileConsistencyIssueDto, ProfileConsistencyReportDto,
+    ResourceUsageDto, RuntimeSnapshotDto, SaveTemplateInput, SessionDto, SessionGroupDto,
+    SessionIdInput, SessionQueryInput, SessionTemplateDto, SettingsDto, TaskDetailDto, TaskIdInput,
     UpdateSessionInput,
 };
+use mview_contracts::events::{TaskErrorPayload, TaskItemSummary};
 use mview_domain::operation::OperationLog;
 use mview_domain::port::PortMode;
 use mview_domain::session::{Session, SessionGroup};
 use mview_domain::settings::{AppSettings, CdpTimeouts};
 use mview_domain::template::{LaunchConfig, SessionTemplate};
-use mview_application::ports::RuntimeSnapshot;
 use mview_shared::error::AppResult;
 use mview_shared::version::{
     APP_VERSION, DB_SCHEMA_VERSION, PROTOCOL_VERSION, SNAPSHOT_FORMAT_VERSION,
@@ -39,6 +44,7 @@ fn session_to_dto(session: Session) -> SessionDto {
         id: session.id,
         name: session.name,
         note: session.note,
+        start_url: session.start_url,
         group_id: session.group_id,
         tags: session.tags,
         profile_id: session.profile_id,
@@ -167,21 +173,50 @@ pub async fn get_settings(state: AppStateRef<'_>) -> AppResult<SettingsDto> {
 }
 
 #[tauri::command]
-pub async fn update_settings(
-    state: AppStateRef<'_>,
-    input: SettingsDto,
-) -> AppResult<SettingsDto> {
+pub async fn update_settings(state: AppStateRef<'_>, input: SettingsDto) -> AppResult<SettingsDto> {
     let saved = state.settings.update(settings_from_dto(input)).await?;
+    state
+        .lifecycle
+        .set_max_concurrency(saved.max_batch_concurrency)
+        .await?;
     Ok(settings_to_dto(saved))
+}
+
+#[tauri::command]
+pub fn probe_chrome(input: ChromeProbeInput) -> AppResult<ChromeProbeDto> {
+    let info = mview_infrastructure::probe_chrome(input.path.as_deref())?;
+    Ok(ChromeProbeDto {
+        path: info.path.display().to_string(),
+        version: info.version,
+    })
+}
+
+#[tauri::command]
+pub async fn check_profile_consistency(
+    state: AppStateRef<'_>,
+) -> AppResult<ProfileConsistencyReportDto> {
+    let report = state.profiles.check_consistency().await?;
+    Ok(ProfileConsistencyReportDto {
+        profile_count: report.profile_count,
+        directory_count: report.directory_count,
+        issues: report
+            .issues
+            .into_iter()
+            .map(|issue| ProfileConsistencyIssueDto {
+                kind: issue.kind,
+                profile_id: issue.profile_id,
+                directory: issue.directory,
+                message: issue.message,
+            })
+            .collect(),
+    })
 }
 
 #[tauri::command]
 pub async fn get_environment(state: AppStateRef<'_>) -> AppResult<EnvironmentDto> {
     let settings = state.settings.get().await?;
-    let env = mview_infrastructure::detect_environment(
-        &state.paths,
-        settings.chrome_path.as_deref(),
-    );
+    let env =
+        mview_infrastructure::detect_environment(&state.paths, settings.chrome_path.as_deref());
     Ok(EnvironmentDto {
         os: env.os,
         arch: env.arch,
@@ -199,10 +234,8 @@ pub async fn get_environment(state: AppStateRef<'_>) -> AppResult<EnvironmentDto
 #[tauri::command]
 pub async fn export_diagnostics(state: AppStateRef<'_>) -> AppResult<DiagnosticsExportDto> {
     let settings = state.settings.get().await?;
-    let env = mview_infrastructure::detect_environment(
-        &state.paths,
-        settings.chrome_path.as_deref(),
-    );
+    let env =
+        mview_infrastructure::detect_environment(&state.paths, settings.chrome_path.as_deref());
     let path = mview_infrastructure::export_diagnostics(&state.paths, env, &settings)?;
     Ok(DiagnosticsExportDto {
         path: path.display().to_string(),
@@ -248,6 +281,7 @@ pub async fn create_session(
         .create(CreateSessionCommand {
             name: input.name,
             note: input.note,
+            start_url: input.start_url,
             group_id: input.group_id,
             tags: input.tags,
             template_id: input.template_id,
@@ -272,6 +306,7 @@ pub async fn update_session(
             UpdateSessionCommand {
                 name: input.name,
                 note: input.note,
+                start_url: input.start_url,
                 group_id: input.group_id,
                 tags: input.tags,
                 proxy_id: input.proxy_id,
@@ -300,10 +335,7 @@ pub async fn clone_session(
 }
 
 #[tauri::command]
-pub async fn delete_session(
-    state: AppStateRef<'_>,
-    input: DeleteSessionInput,
-) -> AppResult<()> {
+pub async fn delete_session(state: AppStateRef<'_>, input: DeleteSessionInput) -> AppResult<()> {
     state
         .sessions
         .delete(
@@ -442,6 +474,9 @@ fn snapshot_to_dto(snapshot: RuntimeSnapshot) -> RuntimeSnapshotDto {
         session_id: snapshot.session_id,
         state: snapshot.state.as_str().to_string(),
         error: snapshot.error,
+        pid: snapshot.pid,
+        chrome_version: snapshot.chrome_version,
+        exe_path: snapshot.exe_path,
     }
 }
 
@@ -460,7 +495,9 @@ pub async fn stop_session(
     state: AppStateRef<'_>,
     input: SessionIdInput,
 ) -> AppResult<RuntimeSnapshotDto> {
-    Ok(snapshot_to_dto(state.lifecycle.stop_session(&input.id).await?))
+    Ok(snapshot_to_dto(
+        state.lifecycle.stop_session(&input.id).await?,
+    ))
 }
 
 #[tauri::command]
@@ -478,9 +515,138 @@ pub async fn get_session_runtime(
     state: AppStateRef<'_>,
     input: SessionIdInput,
 ) -> AppResult<Option<RuntimeSnapshotDto>> {
+    Ok(state.runtime.status(&input.id).await?.map(snapshot_to_dto))
+}
+
+#[tauri::command]
+pub async fn list_session_runtimes(state: AppStateRef<'_>) -> AppResult<Vec<RuntimeSnapshotDto>> {
     Ok(state
         .runtime
-        .status(&input.id)
+        .list_statuses()
         .await?
-        .map(snapshot_to_dto))
+        .into_iter()
+        .map(snapshot_to_dto)
+        .collect())
+}
+
+fn task_to_dto(summary: BatchTaskSummary) -> TaskDetailDto {
+    TaskDetailDto {
+        task_id: summary.task_id,
+        operation: summary.operation.as_str().to_string(),
+        status: summary.status,
+        summary: mview_contracts::events::TaskSummary {
+            total: summary.total,
+            succeeded: summary.succeeded,
+            failed: summary.failed,
+            skipped: summary.skipped,
+            cancelled: summary.cancelled,
+            items: summary
+                .items
+                .into_iter()
+                .map(|item| TaskItemSummary {
+                    session_id: item.session_id,
+                    task_id: item.task_id,
+                    status: item.status.as_str().to_string(),
+                    error: item.error.map(|err| TaskErrorPayload {
+                        code: err.code,
+                        message: err.message,
+                        retryable: err.retryable,
+                    }),
+                })
+                .collect(),
+        },
+    }
+}
+
+#[tauri::command]
+pub async fn batch_start_sessions(
+    state: AppStateRef<'_>,
+    input: BatchSessionsInput,
+) -> AppResult<TaskDetailDto> {
+    Ok(task_to_dto(
+        state.lifecycle.start_batch(input.session_ids).await?,
+    ))
+}
+
+#[tauri::command]
+pub async fn batch_stop_sessions(
+    state: AppStateRef<'_>,
+    input: BatchSessionsInput,
+) -> AppResult<TaskDetailDto> {
+    Ok(task_to_dto(
+        state.lifecycle.stop_batch(input.session_ids).await?,
+    ))
+}
+
+#[tauri::command]
+pub async fn batch_restart_sessions(
+    state: AppStateRef<'_>,
+    input: BatchSessionsInput,
+) -> AppResult<TaskDetailDto> {
+    Ok(task_to_dto(
+        state.lifecycle.restart_batch(input.session_ids).await?,
+    ))
+}
+
+#[tauri::command]
+pub async fn get_task(state: AppStateRef<'_>, input: TaskIdInput) -> AppResult<TaskDetailDto> {
+    Ok(task_to_dto(state.lifecycle.get_task(&input.task_id).await?))
+}
+
+#[tauri::command]
+pub async fn cancel_task(state: AppStateRef<'_>, input: TaskIdInput) -> AppResult<TaskDetailDto> {
+    Ok(task_to_dto(
+        state.lifecycle.cancel_task(&input.task_id).await?,
+    ))
+}
+
+fn usage_to_dto(usage: ResourceUsage) -> ResourceUsageDto {
+    ResourceUsageDto {
+        session_id: usage.session_id,
+        pid: usage.pid,
+        cpu_percent: usage.cpu_percent,
+        memory_bytes: usage.memory_bytes,
+        handle_count: usage.handle_count,
+        process_count: usage.process_count,
+        sampled_at_ms: usage.sampled_at_ms,
+    }
+}
+
+#[tauri::command]
+pub async fn list_session_resource_usage(
+    state: AppStateRef<'_>,
+) -> AppResult<Vec<ResourceUsageDto>> {
+    Ok(state
+        .monitor
+        .sample_all()
+        .await?
+        .into_iter()
+        .map(usage_to_dto)
+        .collect())
+}
+
+#[tauri::command]
+pub async fn get_session_resource_usage(
+    state: AppStateRef<'_>,
+    input: SessionIdInput,
+) -> AppResult<Option<ResourceUsageDto>> {
+    Ok(state.monitor.sample(&input.id).await?.map(usage_to_dto))
+}
+
+#[tauri::command]
+pub async fn export_session(
+    state: AppStateRef<'_>,
+    input: SessionIdInput,
+) -> AppResult<ExportSessionDto> {
+    let json = state.sessions.export_session(&input.id).await?;
+    Ok(ExportSessionDto { json })
+}
+
+#[tauri::command]
+pub async fn import_session(
+    state: AppStateRef<'_>,
+    input: ImportSessionInput,
+) -> AppResult<SessionDto> {
+    let session = state.sessions.import_session(&input.json).await?;
+    Ok(session_to_dto(session))
 }

@@ -111,9 +111,9 @@ impl AppPaths {
 
         // 若候选路径已存在（可能为符号链接），用 canonicalize 校验仍在受管根目录内。
         if let Ok(candidate_canon) = candidate.canonicalize() {
-            let base_canon = base
-                .canonicalize()
-                .map_err(|e| AppError::new("INTERNAL", format!("canonicalize profiles dir: {e}")))?;
+            let base_canon = base.canonicalize().map_err(|e| {
+                AppError::new("INTERNAL", format!("canonicalize profiles dir: {e}"))
+            })?;
             if !candidate_canon.starts_with(&base_canon) {
                 return Err(AppError::new(
                     "PROFILE_PATH_INVALID",

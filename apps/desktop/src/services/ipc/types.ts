@@ -13,6 +13,7 @@ export interface SessionDto {
   id: string;
   name: string;
   note: string;
+  startUrl: string;
   groupId: string | null;
   tags: string[];
   profileId: string;
@@ -27,6 +28,7 @@ export interface SessionDto {
 export interface CreateSessionInput {
   name: string;
   note?: string;
+  startUrl?: string;
   groupId?: string | null;
   tags?: string[];
   templateId?: string | null;
@@ -38,6 +40,7 @@ export interface CreateSessionInput {
 export interface UpdateSessionInput {
   name?: string;
   note?: string;
+  startUrl?: string;
   groupId?: string | null;
   tags?: string[];
   proxyId?: string | null;
@@ -82,6 +85,86 @@ export interface RuntimeSnapshotDto {
   sessionId: string;
   state: BrowserState;
   error?: string;
+  pid?: number;
+  chromeVersion?: string;
+  exePath?: string;
+}
+
+export interface ChromeProbeInput {
+  path?: string | null;
+}
+
+export interface ChromeProbeDto {
+  path: string;
+  version: string | null;
+}
+
+export interface ProfileConsistencyIssueDto {
+  kind: string;
+  profileId?: string | null;
+  directory: string;
+  message: string;
+}
+
+export interface ProfileConsistencyReportDto {
+  profileCount: number;
+  directoryCount: number;
+  issues: ProfileConsistencyIssueDto[];
+}
+
+export interface ExportSessionDto {
+  json: string;
+}
+
+export interface ImportSessionInput {
+  json: string;
+}
+
+export interface BatchSessionsInput {
+  sessionIds: string[];
+}
+
+export interface TaskIdInput {
+  taskId: string;
+}
+
+export interface TaskErrorPayload {
+  code: string;
+  message: string;
+  retryable: boolean;
+}
+
+export interface TaskItemSummary {
+  sessionId: string;
+  taskId: string;
+  status: "pending" | "running" | "success" | "failed" | "cancelled";
+  error?: TaskErrorPayload | null;
+}
+
+export interface TaskSummary {
+  total: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+  cancelled: number;
+  items: TaskItemSummary[];
+}
+
+export interface TaskDetailDto {
+  taskId: string;
+  operation: string;
+  status: string;
+  summary: TaskSummary;
+}
+
+export interface ResourceUsageDto {
+  sessionId: string;
+  pid?: number;
+  cpuPercent?: number;
+  memoryBytes?: number;
+  handleCount?: number;
+  processCount: number;
+  sampledAtMs: number;
 }
 
 export interface SessionTemplateDto {
@@ -179,7 +262,7 @@ export type RuntimeEvent =
       type: "task:progress";
       taskId: string;
       status: string;
-      summary: { total: number; succeeded: number; failed: number; skipped: number };
+      summary: TaskSummary;
     }
   | { type: "snapshot:changed"; snapshotId: string; status: string }
   | { type: "remote:connection"; status: string; detail?: string };

@@ -61,8 +61,12 @@ impl SystemCredentialStore {
     }
 
     fn entry(&self, key: &str) -> AppResult<keyring::Entry> {
-        keyring::Entry::new(&self.service, key)
-            .map_err(|e| AppError::new("SYSTEM_CREDENTIAL_ERROR", format!("open credential entry: {e}")))
+        keyring::Entry::new(&self.service, key).map_err(|e| {
+            AppError::new(
+                "SYSTEM_CREDENTIAL_ERROR",
+                format!("open credential entry: {e}"),
+            )
+        })
     }
 }
 
@@ -78,9 +82,9 @@ impl CredentialStore for SystemCredentialStore {
     async fn load(&self, key: &str) -> AppResult<Option<Vec<u8>>> {
         let entry = self.entry(key)?;
         match entry.get_password() {
-            Ok(encoded) => hex_decode(&encoded)
-                .map(Some)
-                .ok_or_else(|| AppError::new("SYSTEM_CREDENTIAL_ERROR", "credential payload corrupted")),
+            Ok(encoded) => hex_decode(&encoded).map(Some).ok_or_else(|| {
+                AppError::new("SYSTEM_CREDENTIAL_ERROR", "credential payload corrupted")
+            }),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(AppError::new(
                 "SYSTEM_CREDENTIAL_ERROR",

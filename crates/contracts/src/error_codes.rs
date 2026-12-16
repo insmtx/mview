@@ -22,6 +22,8 @@ pub enum ErrorCode {
     ProfileNotFound,
     ProfileBusy,
     ProfilePathInvalid,
+    ProfileDeleteFailed,
+    ProfileIoError,
 
     // Template
     TemplateNotFound,
@@ -30,8 +32,11 @@ pub enum ErrorCode {
     // Chrome / Runtime
     ChromeNotFound,
     ChromeLaunchFailed,
+    ChromeStartTimeout,
+    ChromeTerminationFailed,
     ChromePolicyBlocked,
     RuntimeStateInvalid,
+    RuntimeProcessExited,
 
     // 端口
     PortExhausted,
@@ -60,6 +65,8 @@ pub enum ErrorCode {
     Busy,
 
     // 系统
+    SystemDatabaseError,
+    SystemDatabaseVersionUnsupported,
     Internal,
 }
 
@@ -76,12 +83,17 @@ impl ErrorCode {
             Self::ProfileNotFound => "PROFILE_NOT_FOUND",
             Self::ProfileBusy => "PROFILE_BUSY",
             Self::ProfilePathInvalid => "PROFILE_PATH_INVALID",
+            Self::ProfileDeleteFailed => "PROFILE_DELETE_FAILED",
+            Self::ProfileIoError => "PROFILE_IO_ERROR",
             Self::TemplateNotFound => "TEMPLATE_NOT_FOUND",
             Self::TemplateSchemaTooNew => "TEMPLATE_SCHEMA_TOO_NEW",
             Self::ChromeNotFound => "CHROME_NOT_FOUND",
             Self::ChromeLaunchFailed => "CHROME_LAUNCH_FAILED",
+            Self::ChromeStartTimeout => "CHROME_START_TIMEOUT",
+            Self::ChromeTerminationFailed => "CHROME_TERMINATION_FAILED",
             Self::ChromePolicyBlocked => "CHROME_POLICY_BLOCKED",
             Self::RuntimeStateInvalid => "RUNTIME_STATE_INVALID",
+            Self::RuntimeProcessExited => "RUNTIME_PROCESS_EXITED",
             Self::PortExhausted => "PORT_EXHAUSTED",
             Self::PortUnavailable => "PORT_UNAVAILABLE",
             Self::CdpTimeout => "CDP_TIMEOUT",
@@ -98,6 +110,8 @@ impl ErrorCode {
             Self::RateLimited => "RATE_LIMITED",
             Self::QueueFull => "QUEUE_FULL",
             Self::Busy => "BUSY",
+            Self::SystemDatabaseError => "SYSTEM_DATABASE_ERROR",
+            Self::SystemDatabaseVersionUnsupported => "SYSTEM_DATABASE_VERSION_UNSUPPORTED",
             Self::Internal => "INTERNAL",
         }
     }

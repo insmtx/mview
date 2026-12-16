@@ -4,23 +4,24 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use mview_application::ports::{
-    BrowserRuntime, GroupRepository, OperationLogRepository, ProfileRepository, RuntimeQuery,
-    RuntimeRepository, SessionRepository, SettingsRepository, TemplateRepository,
+    BrowserRuntime, GroupRepository, OperationLogRepository, ProfileRepository, ResourceMonitor,
+    RuntimeQuery, RuntimeRepository, SessionRepository, SettingsRepository, TemplateRepository,
 };
 use mview_application::services::lifecycle_service::{LifecycleService, LifecycleServiceImpl};
 use mview_application::services::profile_service::{ProfileService, ProfileServiceImpl};
 use mview_application::services::session_service::{SessionService, SessionServiceImpl};
 use mview_application::services::settings_service::{SettingsService, SettingsServiceImpl};
 use mview_application::services::template_service::{TemplateService, TemplateServiceImpl};
-use mview_application::EventBus;
+use mview_application::{EventBus, SchedulerConfig, TaskScheduler};
 use mview_infrastructure::database::{
     Db, SqliteGroupRepository, SqliteOperationLogRepository, SqliteProfileRepository,
-    SqliteRuntimeQuery, SqliteRuntimeRepository, SqliteSessionRepository,
-    SqliteSettingsRepository, SqliteTemplateRepository,
+    SqliteRuntimeQuery, SqliteRuntimeRepository, SqliteSessionRepository, SqliteSettingsRepository,
+    SqliteTemplateRepository,
 };
 use mview_infrastructure::filesystem::FileSystemProfileFs;
 use mview_infrastructure::{
     init_jsonl_logging, AppPaths, ChromeRuntime, PortAllocator, SystemProcessSupervisor,
+    SystemResourceMonitor,
 };
 use mview_shared::error::{AppError, AppResult};
 
@@ -51,14 +52,13 @@ pub fn build_state() -> AppResult<Arc<AppState>> {
         Arc::new(SqliteOperationLogRepository::new(db.clone()));
     let settings_repo: Arc<dyn SettingsRepository> =
         Arc::new(SqliteSettingsRepository::new(db.clone()));
-    let runtime_query: Arc<dyn RuntimeQuery> =
-        Arc::new(SqliteRuntimeQuery::new(db.clone()));
+    let runtime_query: Arc<dyn RuntimeQuery> = Arc::new(SqliteRuntimeQuery::new(db.clone()));
     let runtime_repo: Arc<dyn RuntimeRepository> =
         Arc::new(SqliteRuntimeRepository::new(db.clone()));
 
     let profile_fs = Arc::new(FileSystemProfileFs::new(paths.clone()));
     let profile_service: Arc<dyn ProfileService> = Arc::new(ProfileServiceImpl::new(
-        profile_repo,
+        profile_repo.clone(),
         profile_fs,
         runtime_query.clone(),
     ));
@@ -73,7 +73,7 @@ pub fn build_state() -> AppResult<Arc<AppState>> {
     ));
 
     let template_service: Arc<dyn TemplateService> = Arc::new(TemplateServiceImpl::new(
-        template_repo,
+        template_repo.clone(),
         session_service.clone(),
     ));
 
@@ -84,18 +84,29 @@ pub fn build_state() -> AppResult<Arc<AppState>> {
     let processes: Arc<dyn mview_application::ports::ProcessSupervisor> =
         Arc::new(SystemProcessSupervisor::new());
     let ports = Arc::new(PortAllocator::new());
-    let runtime: Arc<dyn BrowserRuntime> = Arc::new(ChromeRuntime::new(
+    let runtime_impl = Arc::new(ChromeRuntime::new(
         session_repo,
+        template_repo,
+        profile_repo,
         settings_service.clone(),
-        runtime_repo,
+        runtime_repo.clone(),
         log_repo.clone(),
         events.clone(),
         paths.clone(),
         processes,
         ports,
     ));
-    let lifecycle: Arc<dyn LifecycleService> =
-        Arc::new(LifecycleServiceImpl::new(runtime.clone(), log_repo.clone()));
+    // 后台心跳/崩溃识别（约 3 秒间隔）。
+    let _monitor_handle = runtime_impl.spawn_monitor();
+    let runtime: Arc<dyn BrowserRuntime> = runtime_impl;
+    let scheduler = Arc::new(TaskScheduler::new(SchedulerConfig::default())?);
+    let lifecycle: Arc<dyn LifecycleService> = Arc::new(LifecycleServiceImpl::new(
+        runtime.clone(),
+        log_repo.clone(),
+        events.clone(),
+        scheduler,
+    ));
+    let monitor: Arc<dyn ResourceMonitor> = Arc::new(SystemResourceMonitor::new(runtime_repo));
 
     Ok(Arc::new(AppState {
         paths,
@@ -106,6 +117,7 @@ pub fn build_state() -> AppResult<Arc<AppState>> {
         templates: template_service,
         lifecycle,
         runtime,
+        monitor,
         logs: log_repo,
     }))
 }

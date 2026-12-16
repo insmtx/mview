@@ -8,13 +8,16 @@ pub mod credentials;
 pub mod crypto;
 pub mod database;
 pub mod filesystem;
+pub mod monitor;
 pub mod port;
 pub mod process;
 pub mod runtime;
 pub mod system;
 pub mod transport;
 
+pub use chrome::{probe_chrome, ChromeInfo};
 pub use filesystem::AppPaths;
+pub use monitor::SystemResourceMonitor;
 pub use port::PortAllocator;
 pub use process::SystemProcessSupervisor;
 pub use runtime::ChromeRuntime;

@@ -175,7 +175,10 @@ impl SnapshotService for SnapshotServiceImpl {
         let ciphertext = encrypt_result?;
 
         let token_hash = self.crypto.hash_token(&token);
-        let blob_path = self.vault.write_ciphertext(&snapshot_id, &ciphertext).await?;
+        let blob_path = self
+            .vault
+            .write_ciphertext(&snapshot_id, &ciphertext)
+            .await?;
         let record = SnapshotRecord {
             id: snapshot_id.clone(),
             session_id: command.session_id.clone(),
@@ -212,8 +215,8 @@ impl SnapshotService for SnapshotServiceImpl {
     }
 
     async fn redeem(&self, token: &str) -> AppResult<Vec<u8>> {
-        let (snapshot_id, mut key) =
-            parse_token(token).ok_or_else(|| AppError::new("SNAPSHOT_GONE", "snapshot is unavailable"))?;
+        let (snapshot_id, mut key) = parse_token(token)
+            .ok_or_else(|| AppError::new("SNAPSHOT_GONE", "snapshot is unavailable"))?;
         let result = self.redeem_inner(&snapshot_id, &key, token).await;
         key.zeroize();
         result
@@ -254,12 +257,7 @@ impl SnapshotService for SnapshotServiceImpl {
 }
 
 impl SnapshotServiceImpl {
-    async fn redeem_inner(
-        &self,
-        snapshot_id: &str,
-        key: &[u8],
-        token: &str,
-    ) -> AppResult<Vec<u8>> {
+    async fn redeem_inner(&self, snapshot_id: &str, key: &[u8], token: &str) -> AppResult<Vec<u8>> {
         let token_hash = self.crypto.hash_token(token);
         let record = self
             .records

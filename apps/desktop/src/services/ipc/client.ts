@@ -30,6 +30,18 @@ export const COMMANDS = {
   stopSession: "stop_session",
   restartSession: "restart_session",
   getSessionRuntime: "get_session_runtime",
+  listSessionRuntimes: "list_session_runtimes",
+  batchStartSessions: "batch_start_sessions",
+  batchStopSessions: "batch_stop_sessions",
+  batchRestartSessions: "batch_restart_sessions",
+  getTask: "get_task",
+  cancelTask: "cancel_task",
+  probeChrome: "probe_chrome",
+  checkProfileConsistency: "check_profile_consistency",
+  exportSession: "export_session",
+  importSession: "import_session",
+  listSessionResourceUsage: "list_session_resource_usage",
+  getSessionResourceUsage: "get_session_resource_usage",
 } as const;
 
 export type CommandName = (typeof COMMANDS)[keyof typeof COMMANDS];

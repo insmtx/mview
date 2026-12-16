@@ -56,7 +56,11 @@ fn sanitize_line(line: &str) -> String {
     for sep in [':', '='] {
         if let Some(idx) = line.find(sep) {
             let key = line[..idx].trim();
-            let key = key.rsplit([' ', '{', ',']).next().unwrap_or(key).trim_matches('"');
+            let key = key
+                .rsplit([' ', '{', ','])
+                .next()
+                .unwrap_or(key)
+                .trim_matches('"');
             if is_sensitive_key(key) && !key.is_empty() {
                 let sep_end = idx + sep.len_utf8();
                 let rest = &line[sep_end..];

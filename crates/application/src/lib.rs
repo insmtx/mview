@@ -11,4 +11,7 @@ pub mod services;
 
 pub use error::{to_app_error, AppResult};
 pub use events::EventBus;
-pub use scheduler::{SchedulerConfig, TaskScheduler};
+pub use scheduler::{
+    BatchOperation, BatchTaskItem, BatchTaskSummary, SchedulerConfig, TaskItemStatus, TaskOutcome,
+    TaskScheduler,
+};
