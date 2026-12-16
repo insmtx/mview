@@ -9,17 +9,17 @@ use mview_application::commands::{
 use mview_contracts::commands::{
     AppInfo, CloneSessionInput, CreateGroupInput, CreateSessionInput, CdpTimeoutsDto,
     DeleteSessionInput, DiagnosticsExportDto, EnvironmentDto, ExportTemplateDto,
-    ImportTemplateInput, InstantiateTemplateInput, ListOperationLogsInput, OperationLogDto,
-    PortPolicyDto, RuntimeSnapshotDto, SaveTemplateInput, SessionDto, SessionGroupDto,
-    SessionIdInput, SessionQueryInput, SessionTemplateDto, SettingsDto, UpdateSessionInput,
+    ImportTemplateInput, InstantiateTemplateInput, LaunchConfigDto, ListOperationLogsInput,
+    OperationLogDto, PortPolicyDto, RuntimeSnapshotDto, SaveTemplateInput, SessionDto,
+    SessionGroupDto, SessionIdInput, SessionQueryInput, SessionTemplateDto, SettingsDto,
+    UpdateSessionInput,
 };
 use mview_domain::operation::OperationLog;
 use mview_domain::port::PortMode;
 use mview_domain::session::{Session, SessionGroup};
 use mview_domain::settings::{AppSettings, CdpTimeouts};
 use mview_domain::template::{LaunchConfig, SessionTemplate};
-use mview_application::ports::{BrowserRuntime, OperationLogRepository, RuntimeSnapshot};
-use mview_application::services::lifecycle_service::LifecycleService;
+use mview_application::ports::{BrowserRuntime, RuntimeSnapshot};
 use mview_application::services::session_service::SessionService;
 use mview_application::services::settings_service::SettingsService;
 use mview_application::services::template_service::TemplateService;
@@ -69,33 +69,27 @@ fn template_to_dto(template: SessionTemplate) -> SessionTemplateDto {
         description: template.description,
         proxy_id: template.proxy_id,
         extension_ids: template.extension_ids,
-        launch_config: LaunchConfigDto::from(template.launch_config),
+        launch_config: launch_config_to_dto(template.launch_config),
         tags: template.tags,
         schema_version: template.schema_version,
     }
 }
 
-use mview_contracts::commands::LaunchConfigDto;
-
-impl From<LaunchConfig> for LaunchConfigDto {
-    fn from(cfg: LaunchConfig) -> Self {
-        Self {
-            window_width: cfg.window_width,
-            window_height: cfg.window_height,
-            start_url: cfg.start_url,
-            extra_args: cfg.extra_args,
-        }
+fn launch_config_to_dto(cfg: LaunchConfig) -> LaunchConfigDto {
+    LaunchConfigDto {
+        window_width: cfg.window_width,
+        window_height: cfg.window_height,
+        start_url: cfg.start_url,
+        extra_args: cfg.extra_args,
     }
 }
 
-impl From<LaunchConfigDto> for LaunchConfig {
-    fn from(dto: LaunchConfigDto) -> Self {
-        Self {
-            window_width: dto.window_width,
-            window_height: dto.window_height,
-            start_url: dto.start_url,
-            extra_args: dto.extra_args,
-        }
+fn launch_config_from_dto(dto: LaunchConfigDto) -> LaunchConfig {
+    LaunchConfig {
+        window_width: dto.window_width,
+        window_height: dto.window_height,
+        start_url: dto.start_url,
+        extra_args: dto.extra_args,
     }
 }
 
@@ -384,7 +378,7 @@ pub async fn save_template(
             description: input.description,
             proxy_id: input.proxy_id,
             extension_ids: input.extension_ids,
-            launch_config: input.launch_config.into(),
+            launch_config: launch_config_from_dto(input.launch_config),
             tags: input.tags,
         })
         .await?;

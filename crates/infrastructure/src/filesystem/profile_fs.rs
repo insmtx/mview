@@ -1,7 +1,7 @@
 //! 文件系统 Profile 生命周期：创建、克隆（白名单清锁）、回收区删除、大小统计。
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use async_trait::async_trait;
 use mview_application::ports::ProfileFs;
@@ -200,6 +200,7 @@ impl ProfileFs for FileSystemProfileFs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     fn temp_root(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("mview-fs-{name}-{}", Uuid::new_v4()));
