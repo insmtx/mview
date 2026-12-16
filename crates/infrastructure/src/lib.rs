@@ -9,6 +9,16 @@ pub mod crypto;
 pub mod database;
 pub mod filesystem;
 pub mod port;
+pub mod process;
+pub mod runtime;
+pub mod system;
 pub mod transport;
 
 pub use filesystem::AppPaths;
+pub use port::PortAllocator;
+pub use process::SystemProcessSupervisor;
+pub use runtime::ChromeRuntime;
+pub use system::{
+    detect_environment, export_diagnostics, init_jsonl_logging, redact_json, sanitize_text,
+    DiagnosticsPackage, EnvironmentInfo,
+};

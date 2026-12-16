@@ -16,9 +16,19 @@ pub struct Session {
     pub proxy_id: Option<String>,
     pub template_id: Option<String>,
     #[serde(default)]
+    pub extension_ids: Vec<String>,
+    #[serde(default)]
     pub ua_override: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionGroup {
+    pub id: String,
+    pub name: String,
+    pub sort_order: i32,
 }
 
 impl Session {
@@ -33,6 +43,23 @@ impl Session {
             return Err(crate::DomainError::Validation(
                 "session name is too long".into(),
             ));
+        }
+        Ok(())
+    }
+
+    pub fn validate(&self) -> Result<(), crate::DomainError> {
+        Self::validate_name(&self.name)?;
+        if self.id.trim().is_empty() || self.profile_id.trim().is_empty() {
+            return Err(crate::DomainError::Validation(
+                "session id and profile id must not be empty".into(),
+            ));
+        }
+        for tag in &self.tags {
+            if tag.trim().is_empty() || tag.chars().count() > 64 {
+                return Err(crate::DomainError::Validation(
+                    "tags must be non-empty and at most 64 characters".into(),
+                ));
+            }
         }
         Ok(())
     }

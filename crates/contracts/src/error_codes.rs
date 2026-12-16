@@ -23,6 +23,10 @@ pub enum ErrorCode {
     ProfileBusy,
     ProfilePathInvalid,
 
+    // Template
+    TemplateNotFound,
+    TemplateSchemaTooNew,
+
     // Chrome / Runtime
     ChromeNotFound,
     ChromeLaunchFailed,
@@ -72,6 +76,8 @@ impl ErrorCode {
             Self::ProfileNotFound => "PROFILE_NOT_FOUND",
             Self::ProfileBusy => "PROFILE_BUSY",
             Self::ProfilePathInvalid => "PROFILE_PATH_INVALID",
+            Self::TemplateNotFound => "TEMPLATE_NOT_FOUND",
+            Self::TemplateSchemaTooNew => "TEMPLATE_SCHEMA_TOO_NEW",
             Self::ChromeNotFound => "CHROME_NOT_FOUND",
             Self::ChromeLaunchFailed => "CHROME_LAUNCH_FAILED",
             Self::ChromePolicyBlocked => "CHROME_POLICY_BLOCKED",

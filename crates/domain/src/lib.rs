@@ -8,10 +8,13 @@ pub mod device;
 pub mod error;
 pub mod events;
 pub mod extension;
+pub mod operation;
 pub mod port;
 pub mod profile;
 pub mod proxy;
+pub mod runtime;
 pub mod session;
+pub mod settings;
 pub mod snapshot;
 pub mod template;
 

@@ -36,25 +36,46 @@ pub struct RuntimeErrorPayload {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum RuntimeEvent {
     #[serde(rename = "session:starting")]
-    SessionStarting { session_id: String },
+    SessionStarting {
+        #[serde(rename = "sessionId")]
+        session_id: String,
+    },
     #[serde(rename = "session:running")]
-    SessionRunning { session_id: String },
+    SessionRunning {
+        #[serde(rename = "sessionId")]
+        session_id: String,
+    },
     #[serde(rename = "session:stopping")]
-    SessionStopping { session_id: String },
+    SessionStopping {
+        #[serde(rename = "sessionId")]
+        session_id: String,
+    },
     #[serde(rename = "session:stopped")]
-    SessionStopped { session_id: String },
+    SessionStopped {
+        #[serde(rename = "sessionId")]
+        session_id: String,
+    },
     #[serde(rename = "session:crashed")]
-    SessionCrashed { session_id: String, reason: String },
+    SessionCrashed {
+        #[serde(rename = "sessionId")]
+        session_id: String,
+        reason: String,
+    },
     #[serde(rename = "session:target-changed")]
-    SessionTargetChanged { session_id: String },
+    SessionTargetChanged {
+        #[serde(rename = "sessionId")]
+        session_id: String,
+    },
     #[serde(rename = "task:progress")]
     TaskProgress {
+        #[serde(rename = "taskId")]
         task_id: String,
         status: String,
         summary: TaskSummary,
     },
     #[serde(rename = "snapshot:changed")]
     SnapshotChanged {
+        #[serde(rename = "snapshotId")]
         snapshot_id: String,
         status: SnapshotStatus,
     },

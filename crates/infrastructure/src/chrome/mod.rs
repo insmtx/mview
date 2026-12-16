@@ -4,11 +4,28 @@ use std::path::PathBuf;
 
 use mview_shared::error::{AppError, AppResult};
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChromeInfo {
+    pub path: PathBuf,
+    pub version: Option<String>,
+}
+
 /// 按平台常见路径发现系统 Chrome，并校验可执行文件存在。
 pub fn discover_chrome() -> Option<PathBuf> {
     chrome_candidates()
         .into_iter()
         .find(|p| p.is_file())
+}
+
+pub fn discover_chrome_info() -> AppResult<ChromeInfo> {
+    let path = discover_chrome().ok_or_else(|| {
+        AppError::new(
+            "CHROME_NOT_FOUND",
+            "Chrome executable not found; configure it in settings",
+        )
+    })?;
+    let version = detect_chrome_version(&path);
+    Ok(ChromeInfo { path, version })
 }
 
 pub fn ensure_chrome() -> AppResult<PathBuf> {
@@ -18,6 +35,24 @@ pub fn ensure_chrome() -> AppResult<PathBuf> {
             "Chrome executable not found; configure it in settings",
         )
     })
+}
+
+/// 通过 `--version` 检测浏览器版本（Windows 上可能返回 None，后续接入文件版本信息）。
+pub fn detect_chrome_version(path: &std::path::Path) -> Option<String> {
+    let output = std::process::Command::new(path)
+        .arg("--version")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let combined = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let line = combined.lines().map(str::trim).find(|l| !l.is_empty())?;
+    Some(line.to_string())
 }
 
 #[cfg(target_os = "windows")]

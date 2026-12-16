@@ -33,8 +33,15 @@ async-trait = "0.1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-appender = "0.2"
+keyring = "3"
 rusqlite = { version = "0.32", features = ["bundled"] }
 time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+libc = "0.2"
+chacha20poly1305 = "0.10"
+sha2 = "0.10"
+getrandom = "0.2"
+zeroize = { version = "1", features = ["alloc"] }
 
 [profile.release]
 lto = "thin"
