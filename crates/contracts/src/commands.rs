@@ -15,9 +15,10 @@ pub struct AppInfo {
 // Settings / Environment / Diagnostics
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum PortPolicyDto {
+    #[default]
     Dynamic,
     FixedRange { start: u16, end: u16 },
 }
@@ -74,12 +75,6 @@ fn default_log_level() -> String {
 
 fn default_snapshot_ttl_secs() -> i64 {
     600
-}
-
-impl Default for PortPolicyDto {
-    fn default() -> Self {
-        Self::Dynamic
-    }
 }
 
 impl Default for CdpTimeoutsDto {

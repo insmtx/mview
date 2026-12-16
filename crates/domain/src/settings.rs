@@ -82,12 +82,6 @@ fn default_snapshot_ttl_secs() -> i64 {
     crate::snapshot::DEFAULT_SNAPSHOT_TTL_SECS
 }
 
-impl Default for PortMode {
-    fn default() -> Self {
-        Self::Dynamic
-    }
-}
-
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -164,19 +158,25 @@ mod tests {
 
     #[test]
     fn rejects_invalid_settings() {
-        let mut s = AppSettings::default();
-        s.port_policy = PortMode::FixedRange {
-            start: 30000,
-            end: 20000,
+        let s = AppSettings {
+            port_policy: PortMode::FixedRange {
+                start: 30000,
+                end: 20000,
+            },
+            ..Default::default()
         };
         assert!(s.validate().is_err());
 
-        let mut s = AppSettings::default();
-        s.snapshot_ttl_secs = 999_999;
+        let s = AppSettings {
+            snapshot_ttl_secs: 999_999,
+            ..Default::default()
+        };
         assert!(s.validate().is_err());
 
-        let mut s = AppSettings::default();
-        s.log_level = "verbose".into();
+        let s = AppSettings {
+            log_level: "verbose".into(),
+            ..Default::default()
+        };
         assert!(s.validate().is_err());
     }
 }

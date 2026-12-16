@@ -17,14 +17,9 @@ use mview_shared::now_unix_secs;
 /// 允许的启动时间偏差（秒）：`ps etime` 只有秒级精度且会截断/进位。
 pub const START_TIME_TOLERANCE_SECS: i64 = 5;
 
+#[derive(Default)]
 pub struct SystemProcessSupervisor {
     children: Mutex<HashMap<u32, Child>>,
-}
-
-impl Default for SystemProcessSupervisor {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 impl SystemProcessSupervisor {
@@ -119,9 +114,6 @@ impl ProcessSupervisor for SystemProcessSupervisor {
     ) -> AppResult<()> {
         // 关键安全门：身份不匹配或进程已不存在时绝不发送信号。
         if !self.is_alive(identity).await? {
-            if let Some(mut child) = self.take_child(identity.pid) {
-                let _ = child.try_wait();
-            }
             return Ok(());
         }
 
@@ -136,33 +128,31 @@ impl ProcessSupervisor for SystemProcessSupervisor {
 
         let polls = (graceful_timeout_ms / 50).max(1);
         for _ in 0..polls {
-            if !raw_process_exists(identity.pid) {
+            if self.reap_exited(identity.pid) || !raw_process_exists(identity.pid) {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
 
-        if raw_process_exists(identity.pid) {
+        if self.is_alive(identity).await? {
             // 强制清理前再次核对身份，防止原进程退出后 PID 被复用。
-            if self.is_alive(identity).await? {
-                #[cfg(unix)]
-                {
-                    send_group_signal(identity.pid, libc::SIGKILL);
+            #[cfg(unix)]
+            {
+                send_group_signal(identity.pid, libc::SIGKILL);
+            }
+            #[cfg(windows)]
+            {
+                let _ = run_taskkill(identity.pid, true);
+            }
+            for _ in 0..40 {
+                if self.reap_exited(identity.pid) || !raw_process_exists(identity.pid) {
+                    break;
                 }
-                #[cfg(windows)]
-                {
-                    let _ = run_taskkill(identity.pid, true);
-                }
-                for _ in 0..40 {
-                    if !raw_process_exists(identity.pid) {
-                        break;
-                    }
-                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
             }
         }
 
-        if raw_process_exists(identity.pid) {
+        if self.is_alive(identity).await? {
             return Err(AppError::new(
                 "CHROME_TERMINATION_FAILED",
                 format!("process {} did not exit after termination", identity.pid),

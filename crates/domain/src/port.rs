@@ -5,9 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{DomainError, DomainResult};
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum PortMode {
+    #[default]
     Dynamic,
     FixedRange { start: u16, end: u16 },
 }

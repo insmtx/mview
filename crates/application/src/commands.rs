@@ -1,6 +1,6 @@
 //! 应用层命令对象与查询条件（不依赖传输格式）。
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct CreateSessionCommand {
     pub name: String,
     pub note: String,
@@ -10,21 +10,6 @@ pub struct CreateSessionCommand {
     pub proxy_id: Option<String>,
     pub extension_ids: Vec<String>,
     pub ua_override: Option<String>,
-}
-
-impl Default for CreateSessionCommand {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            note: String::new(),
-            group_id: None,
-            tags: Vec::new(),
-            template_id: None,
-            proxy_id: None,
-            extension_ids: Vec::new(),
-            ua_override: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default)]
