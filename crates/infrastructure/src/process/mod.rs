@@ -247,7 +247,11 @@ pub fn parse_elapsed_secs(raw: &str) -> Option<i64> {
         ),
         _ => return None,
     };
-    if minutes < 0 || minutes >= 60 || seconds < 0 || seconds >= 60 || hours < 0 || days < 0 {
+    if !(0..60).contains(&minutes)
+        || !(0..60).contains(&seconds)
+        || hours < 0
+        || days < 0
+    {
         return None;
     }
     Some(days * 86_400 + hours * 3_600 + minutes * 60 + seconds)

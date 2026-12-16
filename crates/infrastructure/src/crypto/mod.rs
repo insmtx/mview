@@ -96,7 +96,7 @@ impl SnapshotCryptoPort for SnapshotCrypto {
                 "snapshot token is invalid",
             ));
         }
-        if ciphertext.len() < HEADER_LEN || &ciphertext[..4] != &SNAPSHOT_CIPHER_MAGIC[..] {
+        if ciphertext.len() < HEADER_LEN || ciphertext[..4] != SNAPSHOT_CIPHER_MAGIC[..] {
             return Err(AppError::new(
                 "SNAPSHOT_GONE",
                 "snapshot ciphertext header is invalid",
@@ -177,7 +177,7 @@ mod tests {
         let plaintext = br#"{"cookies":[]}"#;
         let aad = b"snap-1|device-1|1700000000";
         let ciphertext = crypto.encrypt(&key, plaintext, aad).unwrap();
-        assert_eq!(&ciphertext[..4], &SNAPSHOT_CIPHER_MAGIC[..]);
+        assert_eq!(ciphertext[..4], SNAPSHOT_CIPHER_MAGIC[..]);
         assert_ne!(ciphertext.as_slice(), &plaintext[..]);
 
         let decrypted = crypto.decrypt(&key, &ciphertext, aad).unwrap();
