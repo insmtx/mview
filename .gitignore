@@ -30,6 +30,7 @@ coverage
 # Tauri
 apps/desktop/src-tauri/gen
 apps/desktop/src-tauri/target
+bundle
 
 # OS / editor
 .DS_Store

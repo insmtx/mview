@@ -12,7 +12,7 @@ use mview_application::EventBus;
 use mview_contracts::events::{RuntimeEvent, TaskErrorPayload, TaskItemSummary, TaskSummary};
 use mview_domain::browser::BrowserState;
 use mview_domain::events::DomainEvent;
-use mview_infrastructure::AppPaths;
+use mview_infrastructure::{AppPaths, ChromeRuntime};
 use tauri::Manager;
 
 use crate::commands;
@@ -28,6 +28,7 @@ pub struct AppState {
     pub templates: Arc<dyn TemplateService>,
     pub lifecycle: Arc<dyn LifecycleService>,
     pub runtime: Arc<dyn mview_application::ports::BrowserRuntime>,
+    pub runtime_impl: Arc<ChromeRuntime>,
     pub monitor: Arc<dyn ResourceMonitor>,
     pub logs: Arc<dyn OperationLogRepository>,
 }
@@ -108,6 +109,12 @@ pub fn run() {
         .manage(state)
         .setup(|app| {
             let state = app.state::<Arc<AppState>>().inner().clone();
+
+            // 后台心跳/崩溃识别（约 3 秒间隔），在 Tauri 异步运行时中启动。
+            let monitor_runtime = state.runtime_impl.clone();
+            tauri::async_runtime::spawn(async move {
+                monitor_runtime.run_heartbeat_loop().await;
+            });
 
             // 启动对账：恢复可识别实例，修正已退出实例与端口租约。
             let reconcile_state = state.clone();

@@ -73,19 +73,17 @@ impl ChromeRuntime {
         }
     }
 
-    /// 启动后台心跳监控任务（每 3 秒检查活跃进程，发现崩溃立即收敛状态并发布事件）。
-    pub fn spawn_monitor(self: &Arc<Self>) -> tokio::task::JoinHandle<()> {
-        let runtime = Arc::clone(self);
-        tokio::spawn(async move {
-            let mut ticker = tokio::time::interval(Duration::from_millis(HEARTBEAT_INTERVAL_MS));
-            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            loop {
-                ticker.tick().await;
-                if let Err(err) = runtime.heartbeat_tick().await {
-                    tracing::warn!(code = %err.code, "runtime heartbeat check failed");
-                }
+    /// 后台心跳监控循环（每 3 秒检查活跃进程，发现崩溃立即收敛状态并发布事件）。
+    /// 需在已有 Tokio/Tauri 异步运行时中调用（例如 `tauri::async_runtime::spawn`）。
+    pub async fn run_heartbeat_loop(self: Arc<Self>) {
+        let mut ticker = tokio::time::interval(Duration::from_millis(HEARTBEAT_INTERVAL_MS));
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            ticker.tick().await;
+            if let Err(err) = self.heartbeat_tick().await {
+                tracing::warn!(code = %err.code, "runtime heartbeat check failed");
             }
-        })
+        }
     }
 
     async fn heartbeat_tick(&self) -> AppResult<()> {

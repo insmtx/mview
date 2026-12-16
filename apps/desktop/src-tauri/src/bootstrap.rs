@@ -96,9 +96,7 @@ pub fn build_state() -> AppResult<Arc<AppState>> {
         processes,
         ports,
     ));
-    // 后台心跳/崩溃识别（约 3 秒间隔）。
-    let _monitor_handle = runtime_impl.spawn_monitor();
-    let runtime: Arc<dyn BrowserRuntime> = runtime_impl;
+    let runtime: Arc<dyn BrowserRuntime> = runtime_impl.clone();
     let scheduler = Arc::new(TaskScheduler::new(SchedulerConfig::default())?);
     let lifecycle: Arc<dyn LifecycleService> = Arc::new(LifecycleServiceImpl::new(
         runtime.clone(),
@@ -117,6 +115,7 @@ pub fn build_state() -> AppResult<Arc<AppState>> {
         templates: template_service,
         lifecycle,
         runtime,
+        runtime_impl,
         monitor,
         logs: log_repo,
     }))
