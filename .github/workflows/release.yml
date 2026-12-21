@@ -102,6 +102,11 @@ jobs:
           workspaces: ". -> target"
           key: release-${{ matrix.target }}
 
+      - name: Fetch WebView2 109 installer for Windows 7
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash scripts/fetch-webview2-win7.sh
+
       - name: Build Tauri app
         run: pnpm --filter @mview/desktop tauri build --target ${{ matrix.target }} ${{ matrix.bundle_args }}
 

@@ -206,6 +206,9 @@ pub fn build_launch_args(args: &LaunchArguments) -> AppResult<Vec<String>> {
         format!("--user-data-dir={}", args.user_data_dir.display()),
         format!("--remote-debugging-port={}", args.remote_debugging_port),
         "--remote-debugging-address=127.0.0.1".to_string(),
+        // Chrome 使用 --remote-debugging-port=0 时会开启 AutomationControlled，
+        // 使 navigator.webdriver 为 true，触发网站的人机验证。
+        "--disable-blink-features=AutomationControlled".to_string(),
         "--no-first-run".to_string(),
         "--no-default-browser-check".to_string(),
         "--disable-session-crashed-bubble".to_string(),
@@ -321,6 +324,7 @@ mod tests {
         assert!(args.contains(&"--user-data-dir=/tmp/mview/profiles/p1".to_string()));
         assert!(args.contains(&"--remote-debugging-port=0".to_string()));
         assert!(args.contains(&"--remote-debugging-address=127.0.0.1".to_string()));
+        assert!(args.contains(&"--disable-blink-features=AutomationControlled".to_string()));
         assert!(args.contains(&"--no-first-run".to_string()));
         assert!(args.contains(&"--window-size=1280,800".to_string()));
         assert!(args.contains(&"--lang=zh-CN".to_string()));

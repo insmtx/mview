@@ -31,6 +31,8 @@ coverage
 apps/desktop/src-tauri/gen
 apps/desktop/src-tauri/target
 bundle
+# 由 scripts/fetch-webview2-win7.sh 下载的 WebView2 109 离线安装包
+apps/desktop/src-tauri/windows/MicrosoftEdgeWebView2RuntimeInstallerX64_109.0.1518.78.exe
 
 # OS / editor
 .DS_Store

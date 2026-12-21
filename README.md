@@ -7,6 +7,24 @@
 - **可靠**：统一 Runtime 状态机、Windows Job Object 进程树管理、崩溃恢复与重启对账。
 - **安全**：本地优先；调试端口仅回环访问；不自动上传 Cookie 等会话数据；远程控制与快照导出需显式触发并端到端加密。
 
+## 命令行工具
+
+`mview-cli` 提供与桌面端相同的打开浏览器能力：每次调用都会创建一个全新的隔离会话（独立 Profile），在后台启动 Chrome 后退出。与桌面端共用同一数据目录与数据库，新建会话可在桌面端查看。
+
+```bash
+# 使用默认初始页面 https://sxs.dongao.cn/
+mview-cli
+
+# 指定初始页面
+mview-cli https://example.com
+mview-cli --url https://example.com
+
+# 开发时直接运行
+cargo run -p mview-cli -- https://example.com
+```
+
+`make build` 会同时在 `bundle/` 输出 `mview-cli`（Windows 为 `mview-cli.exe`）。
+
 ## 文档导航
 
 | 文档 | 内容 |
@@ -81,6 +99,15 @@ docs/                中文文档
 - `docs/` 下的文档统一使用中文文件名。
 - 核心架构决策持续沉淀到 `docs/decisions/`（ADR），协议契约沉淀到 `docs/protocols/`。
 - 文档中的接口类型为契约草案，代码实现以 `crates/contracts` 为单一来源并保持同步。
+
+## Windows 7 安装说明
+
+WebView2 Runtime 110 及以上版本不再支持 Windows 7/8/8.1。Windows 安装包由 NSIS 钩子（`apps/desktop/src-tauri/windows/hooks.nsh`）接管 WebView2 安装：
+
+- Windows 10/11：在线下载官方 WebView2 Bootstrapper 并静默安装最新版；
+- Windows 7/8/8.1：内嵌并静默安装最后支持这些系统的 109.0.1518.78 独立离线安装包，不再自动下载不兼容的新版。
+
+在 Windows 本地构建 NSIS 安装包前，需先执行 `bash scripts/fetch-webview2-win7.sh` 获取内嵌的 109 安装包（Release 工作流会自动执行）。Windows 7 需为 SP1；若安装时报 `-2147024769`（`0x8007007F`，找不到指定的过程），请先安装系统更新 KB2533623 与 KB3063858 后重新运行安装程序。
 
 ## CI 与发布
 

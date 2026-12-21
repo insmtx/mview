@@ -1,0 +1,16 @@
+[package]
+name = "mview-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mview-cli"
+path = "src/main.rs"
+
+[dependencies]
+mview-application.workspace = true
+mview-bootstrap.workspace = true
+mview-shared.workspace = true
+tokio.workspace = true

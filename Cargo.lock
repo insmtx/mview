@@ -588,9 +588,6 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
-dependencies = [
- "serde_core",
-]
 
 [[package]]
 name = "derive_more"
@@ -787,16 +784,6 @@ dependencies = [
  "serde",
  "serde_core",
  "typeid",
-]
-
-[[package]]
-name = "errno"
-version = "0.3.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
-dependencies = [
- "libc",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1893,10 +1880,29 @@ dependencies = [
  "mview-shared",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
  "tokio",
  "uuid",
  "zeroize",
+]
+
+[[package]]
+name = "mview-bootstrap"
+version = "0.2.2"
+dependencies = [
+ "mview-application",
+ "mview-infrastructure",
+ "mview-shared",
+ "tracing",
+]
+
+[[package]]
+name = "mview-cli"
+version = "0.2.2"
+dependencies = [
+ "mview-application",
+ "mview-bootstrap",
+ "mview-shared",
+ "tokio",
 ]
 
 [[package]]
@@ -1913,17 +1919,14 @@ name = "mview-desktop"
 version = "0.2.2"
 dependencies = [
  "mview-application",
+ "mview-bootstrap",
  "mview-contracts",
  "mview-domain",
  "mview-infrastructure",
  "mview-shared",
- "serde",
- "serde_json",
  "tauri",
  "tauri-build",
- "tokio",
  "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -1952,7 +1955,6 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "thiserror 2.0.21",
- "time",
  "tokio",
  "tracing",
  "tracing-appender",
@@ -1965,12 +1967,7 @@ dependencies = [
 name = "mview-relay"
 version = "0.2.2"
 dependencies = [
- "mview-contracts",
  "mview-shared",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
  "tracing",
  "tracing-subscriber",
 ]
@@ -1982,7 +1979,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "time",
 ]
 
 [[package]]
@@ -2878,16 +2874,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
-name = "signal-hook-registry"
-version = "1.4.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34"
-dependencies = [
- "errno",
- "libc",
-]
-
-[[package]]
 name = "simd-adler32"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3453,7 +3439,6 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
- "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",

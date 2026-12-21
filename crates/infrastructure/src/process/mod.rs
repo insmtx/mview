@@ -292,11 +292,13 @@ fn inspect_identity(pid: u32) -> Option<ProcessObservation> {
 
 #[cfg(windows)]
 fn inspect_identity(pid: u32) -> Option<ProcessObservation> {
+    // 使用 Get-WmiObject 而非 Get-CimInstance：Windows 7 自带的 PowerShell 2.0
+    // 不包含 CimCmdlets 模块。
     let script = format!(
-        "$p = Get-CimInstance Win32_Process -Filter \"ProcessId = {pid}\"; \
+        "$p = Get-WmiObject Win32_Process -Filter \"ProcessId = {pid}\"; \
          if ($p) {{ \
-           $start = [DateTimeOffset]$p.CreationDate; \
-           $unix = [int64](($start.ToUniversalTime() - [DateTime]'1970-01-01').TotalSeconds); \
+           $start = [Management.ManagementDateTimeConverter]::ToDateTime($p.CreationDate).ToUniversalTime(); \
+           $unix = [int64](($start - [DateTime]'1970-01-01').TotalSeconds); \
            Write-Output (\"$unix|\" + $p.ExecutablePath + \"|\" + $p.CommandLine) \
          }}"
     );
