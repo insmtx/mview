@@ -71,12 +71,12 @@ pub fn ensure_chrome() -> AppResult<PathBuf> {
 }
 
 fn is_executable_file(path: &Path) -> bool {
-    if !path.is_file() {
-        return false;
-    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
+        if !path.is_file() {
+            return false;
+        }
         if let Ok(meta) = std::fs::metadata(path) {
             return meta.permissions().mode() & 0o111 != 0;
         }
@@ -84,7 +84,7 @@ fn is_executable_file(path: &Path) -> bool {
     }
     #[cfg(not(unix))]
     {
-        true
+        path.is_file()
     }
 }
 
